@@ -27,7 +27,7 @@ NOTICE = "目前時間比較有限，2027 年 3 月前暫不接新學員。有�
 SERVICES = [
     {"name": "客製一對一器械式皮拉提斯", "desc": "依你的身體狀況與目標，一對一設計與調整動作。", "image": "service-1.png"},
     {"name": "一對二器械式皮拉提斯", "desc": "和朋友一起報名的兩人課，一起練習、互相督促。", "image": "service-2.png"},
-    {"name": "線上墊上皮拉提斯", "desc": "視訊一對一或一對二，在家就能跟著練習。", "image": ""},
+    {"name": "線上墊上皮拉提斯", "desc": "視訊一對一或一對二，在家就能跟著練習。", "image": "service-4.jpg", "pos": "62% 50%"},  # pos：圖片在框裡要往哪邊對齊（讓筆電露出來）
     {"name": "淋巴引流", "desc": "一種輕柔的手技，幫助身體放鬆。", "image": "service-3.png"},
 ]
 DISCLAIMER = "本站內容為一般運動與健康促進資訊，不能取代醫療專業的評估與建議。"
@@ -372,7 +372,7 @@ def main():
     # 首頁
     hero_media = img(HERO_IMAGE, NAME, eager=True) if has_img(HERO_IMAGE) else ""
     svcs = "".join(
-        f'<div class="svc"><div class="svc-img">{img(s["image"], s["name"]) if has_img(s.get("image")) else ""}</div>'
+        f'<div class="svc"><div class="svc-img"{f' style="--pos:{s["pos"]}"' if s.get("pos") else ""}>{img(s["image"], s["name"]) if has_img(s.get("image")) else ""}</div>'
         f'<h3>{esc(s["name"])}</h3><p>{esc(s["desc"])}</p></div>'
         for s in SERVICES
     )
