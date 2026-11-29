@@ -219,7 +219,7 @@
         }
         if(d.partners&&d.partners.length)place.appendChild(el('p',null,'一起上課的朋友：'+d.partners.join('、')+'（共 '+(d.partners.length+1)+' 人）。'+(d.friendMail?'朋友也會收到確認信和上課提醒。':'朋友不會收到信，麻煩幫忙轉告喔！')));
         if(d.prep)place.appendChild(el('p',null,d.prep));
-        if(d.deposit){var dp=el('p','bk-deposit');dp.appendChild(el('b',null,'訂金：'));dp.appendChild(document.createTextNode(d.deposit+' '));var la=el('a',null,'打開官方 LINE');la.href=d.lineUrl;la.target='_blank';la.rel='noopener';dp.appendChild(la);place.appendChild(dp)}
+        if(d.deposit){var dp=el('p','bk-deposit');dp.appendChild(el('b',null,d.payLabel||'訂金：'));dp.appendChild(document.createTextNode(d.deposit+' '));var la=el('a',null,'打開官方 LINE');la.href=d.lineUrl;la.target='_blank';la.rel='noopener';dp.appendChild(la);place.appendChild(dp)}
         $('bk-done-mail').textContent=d.mail?'確認信已寄到 '+d.email+'。沒收到的話請看一下垃圾郵件匣。':'';
         $('bk-main').hidden=true;$('bk-done').hidden=false;window.scrollTo(0,0);return;
       }

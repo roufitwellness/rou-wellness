@@ -394,7 +394,7 @@ async function adminHome(env, url) {
     let slot = list.find((x) => x.id === r.id);
     if (!slot) { slot = { ...r, people: [] }; list.push(slot); }
     const friends = parsePartners(r.partners).map((f) => f.name).filter(Boolean);
-    const unpaid = since && !r.paid_at && r.created_at >= since;
+    const unpaid = since && !r.paid_at && r.created_at >= since && !isOnline(r.service);
     slot.people.push(`${esc(r.name)}${friends.length ? `＋${esc(friends.join("、"))}` : ""}${unpaid ? ' <span class="due">未付訂金</span>' : ""}`);
   }
   const dayBox = (date, label) => {
@@ -409,7 +409,7 @@ async function adminHome(env, url) {
   const { results: latest } = await env.DB.prepare("SELECT post, name, message FROM comments WHERE id > ? ORDER BY id DESC LIMIT 3").bind(seen).all();
   const pendingFb = await one("SELECT COUNT(*) AS n FROM feedback WHERE status = 'pending'");
   const upcoming = await one(`SELECT COUNT(*) AS n FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.status = 'booked' AND s.starts_at >= ? AND s.starts_at < ?`, twNow(), twNow(24 * 7));
-  const unpaid = since ? await one(`SELECT COUNT(*) AS n FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.status = 'booked' AND b.paid_at IS NULL AND b.created_at >= ? AND s.starts_at > ?`, since, twNow()) : 0;
+  const unpaid = since ? await one(`SELECT COUNT(*) AS n FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.status = 'booked' AND b.paid_at IS NULL AND b.created_at >= ? AND s.starts_at > ?${NOT_ONLINE_SQL}`, since, twNow()) : 0;
   const rooms = await one("SELECT COUNT(*) AS n FROM rooms");
   const todo = [];
   if (unpaid) todo.push(["/admin/booking", `${unpaid} 筆預約還沒付訂金`, "到預約頁標記「已付訂金」"]);
@@ -446,7 +446,13 @@ ${preview ? `<section class="card"><h2>最新留言</h2><ul>${preview}</ul><a cl
 const SERVICES = {
   "客製一對一器械式皮拉提斯課程": { capacity: 1 },
   "一對二器械式皮拉提斯課程": { capacity: 2, friends: 1 },
+  // online：線上課程。不用教室、不收訂金（不會因為沒付訂金被自動取消），信裡改附線上上課的準備事項和付款說明
+  "線上墊上皮拉提斯一對一課程": { capacity: 1, online: true },
+  "線上墊上皮拉提斯一對二課程": { capacity: 2, friends: 1, online: true },
 };
+const isOnline = (service) => Boolean(SERVICES[service] && SERVICES[service].online);
+// 訂金相關的 SQL 要排除線上課程（名稱都是上面寫死的，直接放進 SQL 沒有安全問題）
+const NOT_ONLINE_SQL = (() => { const n = Object.keys(SERVICES).filter(isOnline); return n.length ? ` AND s.service NOT IN (${n.map((x) => `'${x.replace(/'/g, "''")}'`).join(",")})` : ""; })();
 // 改過名字的服務：舊名稱 → 新名稱（已經開好的時段會自動換成新名稱）
 const RENAMED = {
   "一對一皮拉提斯": "客製一對一器械式皮拉提斯課程", "基礎客製一對一器械式皮拉提斯課程": "客製一對一器械式皮拉提斯課程",
@@ -464,6 +470,9 @@ const needsPartners = (service) => friendsFor(service) > 0;
 const BOOK_BEFORE_HOURS = 12; // 開課前幾小時停止線上預約
 const CANCEL_BEFORE_HOURS = 30; // 開課前幾小時內不能線上取消（跟預約條款第四條一致，改這裡也要改條款）
 const PREP_NOTE = "請穿舒適運動服和止滑襪，並攜帶水壺與毛巾。"; // 預約成功信和上課提醒信都會附上
+const PREP_ONLINE = "這是線上視訊課程，老師會在上課前傳視訊連結給你。請穿舒適運動服，準備一張瑜伽墊和可以躺下的空間，並在上課前 5 分鐘把手機或電腦架好，讓鏡頭可以拍到全身。";
+const prepFor = (service) => (isOnline(service) ? PREP_ONLINE : PREP_NOTE);
+const onlinePayNote = () => `線上課程不收訂金，請於預約後 ${DEPOSIT_HOURS} 小時內至官方 LINE（${LINE_URL}）取得付款資訊並付清這堂課的費用，再於 LINE 回傳後五碼或截圖。`;
 // 上課前一天晚上 8 點（台灣時間）寄提醒信，時間設定在 wrangler.jsonc 的 triggers（"0 12 * * *" 是世界時間中午 12 點）
 
 const ADMIN_TABS = [["home", "/admin", "首頁"], ["bk", "/admin/booking", "預約"], ["cm", "/admin/comments", "留言"], ["fb", "/admin/feedback", "回饋"]];
@@ -530,9 +539,9 @@ function partnerLines(b) {
 function friendMail(kind, b, f, byTeacher) {
   const what = `${b.when} ${atRoom(b)}${b.service}`;
   if (kind === "booked") return { to: f.email, subject: `預約完成：${b.when} ${b.service}`,
-    body: `${f.name} 您好，\n\n${b.name} 已為兩位預約好 ${what}！\n${PREP_NOTE}${placeLines(b)}\n\n期待當天見面！\n\n需要取消或改時間，請和 ${b.name} 討論，或直接回覆這封信。${SIGN}` };
+    body: `${f.name} 您好，\n\n${b.name} 已為兩位預約好 ${what}！\n${prepFor(b.service)}${placeLines(b)}\n\n期待當天見面！\n\n需要取消或改時間，請和 ${b.name} 討論，或直接回覆這封信。${SIGN}` };
   if (kind === "reminder") return { to: f.email, subject: `明天上課提醒：${b.when} ${b.service}`,
-    body: `${f.name} 您好，\n\n提醒您明天和 ${b.name} 一起上課：${what}。\n${PREP_NOTE}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信。期待明天見面！${SIGN}` };
+    body: `${f.name} 您好，\n\n提醒您明天和 ${b.name} 一起上課：${what}。\n${prepFor(b.service)}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信。期待明天見面！${SIGN}` };
   return { to: f.email, subject: `已取消預約：${b.when} ${b.service}`,
     body: `${f.name} 您好，\n\n${byTeacher ? "很抱歉，以下這堂課老師這邊需要取消" : `${b.name} 已取消以下這堂課`}：\n\n課程：${b.service}\n時間：${b.when}\n\n有任何問題，直接回覆這封信就可以了。${SIGN}` };
 }
@@ -562,7 +571,7 @@ async function cancelUnpaid(env, ctx) {
   const deadline = new Date(Date.now() - DEPOSIT_HOURS * 3600 * 1000).toISOString();
   const { results } = await env.DB.prepare(
     `SELECT b.*, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id
-     WHERE b.status = 'booked' AND b.paid_at IS NULL AND b.created_at >= ? AND b.created_at < ? AND s.starts_at > ?`
+     WHERE b.status = 'booked' AND b.paid_at IS NULL AND b.created_at >= ? AND b.created_at < ? AND s.starts_at > ?${NOT_ONLINE_SQL}`
   ).bind(since, deadline, twNow()).all();
   for (const b of results || []) {
     const r = await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked' AND paid_at IS NULL")
@@ -577,7 +586,7 @@ function mailBooked(origin, b) {
   return {
     to: b.email,
     subject: `預約完成：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${PREP_NOTE}${placeLines(b)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
+    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
     teacherSubject: `新預約：${b.when} ${b.service}（${b.name}）`,
     teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
   };
@@ -586,7 +595,7 @@ function mailReminder(b) {
   return {
     to: b.email,
     subject: `明天上課提醒：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n提醒您明天有課：${b.when} ${atRoom(b)}${b.service}。\n${partnerLines(b)}${PREP_NOTE}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信或傳訊息給我。期待明天見面！${SIGN}`,
+    body: `${b.name} 您好，\n\n提醒您明天有課：${b.when} ${atRoom(b)}${b.service}。\n${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信或傳訊息給我。期待明天見面！${SIGN}`,
   };
 }
 function mailCancelled(origin, b, byTeacher) {
@@ -900,9 +909,9 @@ async function book(req, env, ctx, url, user) {
   await env.DB.prepare("UPDATE users SET name = ?, phone = ? WHERE id = ?").bind(name, contact, user.id).run();
   const s = await env.DB.prepare(`SELECT s.service, s.starts_at, s.minutes, ${ROOM_COLS} FROM slots s ${ROOM_JOIN} WHERE s.id = ?`).bind(slotId).first();
   const when = zhWhen(s.starts_at, s.minutes);
-  const deposit = Boolean(await depositSince(env));
+  const deposit = Boolean(await depositSince(env)) && !isOnline(s.service);
   notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit });
-  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: PREP_NOTE, deposit: deposit ? depositNote() : "", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
+  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: prepFor(s.service), deposit: isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
     room: s.room_name || "", roomAddress: s.room_address || "", roomUrl: s.room_url || "" });
 }
 
@@ -953,7 +962,12 @@ async function bookingAdminPage(env, url) {
     for (const b of bs || []) (bySlot[b.slot_id] ||= []).push(b);
   }
   const since = await depositSince(env);
-  const payInfo = (b) => {
+  const payInfo = (b, online) => {
+    if (online) { // 線上課程：付全額，不會自動取消，只讓老師標記有沒有收到款
+      if (b.status !== "booked") return "";
+      if (b.paid_at) return `<div class="pay paid">💰 已付款 <button class="link" data-a="unpaid" data-id="${b.id}">取消標記</button></div>`;
+      return `<div class="pay due">⏳ 等待付款（線上課程不會自動取消）<button class="go" data-a="paid" data-id="${b.id}">標記已付款</button></div>`;
+    }
     if (!since || b.status !== "booked" || b.created_at < since) return "";
     if (b.paid_at) return `<div class="pay paid">💰 已付訂金 <button class="link" data-a="unpaid" data-id="${b.id}">取消標記</button></div>`;
     const due = new Date(Date.parse(b.created_at) + (DEPOSIT_HOURS + 8) * 3600 * 1000).toISOString().slice(5, 16).replace("-", "/").replace("T", " ");
@@ -967,7 +981,7 @@ async function bookingAdminPage(env, url) {
     const head = s.starts_at.slice(0, 10) !== lastDate ? `<h2 class="day">${esc(zhWhen(s.starts_at, s.minutes).split("）")[0])}）</h2>` : "";
     lastDate = s.starts_at.slice(0, 10);
     const people = bs.map((b) => `<li class="b-${b.status}"><div><b>${esc(b.name)}</b>${(b.seats || 1) > 1 ? `（${b.seats} 人）` : ""}　<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.contact ? "　" + esc(b.contact) : ""}${b.status === "cancelled" ? '　<span class="x">已取消</span>' : ""}
-${parsePartners(b.partners).map((x) => `<div class="note">朋友：${esc(x.name)}　${esc(x.phone)}${x.email ? "　" + esc(x.email) : ""}</div>`).join("")}${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}${payInfo(b)}</div>${b.status === "booked" ? `<button class="del" data-a="cancel-booking" data-id="${b.id}">取消</button>` : ""}</li>`).join("");
+${parsePartners(b.partners).map((x) => `<div class="note">朋友：${esc(x.name)}　${esc(x.phone)}${x.email ? "　" + esc(x.email) : ""}</div>`).join("")}${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}${payInfo(b, isOnline(s.service))}</div>${b.status === "booked" ? `<button class="del" data-a="cancel-booking" data-id="${b.id}">取消</button>` : ""}</li>`).join("");
     const full = taken >= s.capacity;
     const state = s.status === "closed" ? '<span class="tag closed">已關閉</span>' : full ? '<span class="tag full">額滿</span>' : '<span class="tag">開放中</span>';
     const toggle = s.status === "closed"
