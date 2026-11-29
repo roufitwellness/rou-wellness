@@ -456,9 +456,12 @@ const RENAMED = {
 // 訂金制度（在管理頁開關）：開啟後，預約要在 DEPOSIT_HOURS 小時內付訂金，老師在管理頁標記「已付訂金」，沒標記的會自動取消
 const DEPOSIT_AMOUNT = 500;
 const DEPOSIT_HOURS = 24;
-const LINE_URL = "https://lin.ee/RPa9rku";
+// 學員付訂金、聯絡老師的管道。官方 LINE 設定好之後，改成：
+// const CONTACT_NAME = "官方 LINE"; const CONTACT_URL = "https://lin.ee/RPa9rku";
+const CONTACT_NAME = "Instagram 私訊";
+const CONTACT_URL = "https://ig.me/m/rou_wellness";
 const SITE_ORIGIN = "https://rou-wellness.roufitwellness.workers.dev"; // 排程寄信時沒有網址可參考，用這個
-const depositNote = () => `請於 ${DEPOSIT_HOURS} 小時內至官方 LINE（${LINE_URL}）取得付款資訊並支付訂金 ${DEPOSIT_AMOUNT} 元，再於 LINE 回傳後五碼或截圖。逾期未付款，預約將自動取消。`;
+const depositNote = () => `請於 ${DEPOSIT_HOURS} 小時內透過${CONTACT_NAME}（${CONTACT_URL}）取得付款資訊並支付訂金 ${DEPOSIT_AMOUNT} 元，再傳訊息回傳後五碼或截圖。逾期未付款，預約將自動取消。`;
 const friendsFor = (service) => (SERVICES[service] && SERVICES[service].friends) || 0;
 const needsPartners = (service) => friendsFor(service) > 0;
 const BOOK_BEFORE_HOURS = 12; // 開課前幾小時停止線上預約
@@ -540,7 +543,7 @@ function mailUnpaid(origin, b) {
   return {
     to: b.email,
     subject: `預約已取消（未收到訂金）：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n很抱歉，因為預約後 ${DEPOSIT_HOURS} 小時內沒有收到訂金，以下預約已自動取消，時段也已經釋出：\n\n課程：${b.service}\n時間：${b.when}\n\n如果您其實已經付款，請直接回覆這封信或傳 LINE 給我，我會盡快為您處理。想重新預約，可以到 ${origin}/booking/ 選時段。${SIGN}`,
+    body: `${b.name} 您好，\n\n很抱歉，因為預約後 ${DEPOSIT_HOURS} 小時內沒有收到訂金，以下預約已自動取消，時段也已經釋出：\n\n課程：${b.service}\n時間：${b.when}\n\n如果您其實已經付款，請直接回覆這封信或傳訊息給我，我會盡快為您處理。想重新預約，可以到 ${origin}/booking/ 選時段。${SIGN}`,
     teacherSubject: `未付訂金，已自動取消：${b.when} ${b.service}（${b.name}）`,
     teacherBody: `這筆預約在 ${DEPOSIT_HOURS} 小時內沒有被標記「已付訂金」，系統已自動取消並通知學員。\n\n課程：${b.service}\n時間：${b.when}\n姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n\n如果其實有收到款項，請聯絡學員重新預約。`,
   };
@@ -902,7 +905,7 @@ async function book(req, env, ctx, url, user) {
   const when = zhWhen(s.starts_at, s.minutes);
   const deposit = Boolean(await depositSince(env));
   notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit });
-  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: PREP_NOTE, deposit: deposit ? depositNote() : "", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
+  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: PREP_NOTE, deposit: deposit ? depositNote() : "", lineUrl: CONTACT_URL, contactName: CONTACT_NAME, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
     room: s.room_name || "", roomAddress: s.room_address || "", roomUrl: s.room_url || "" });
 }
 
@@ -1000,7 +1003,7 @@ ${rooms.map(roomForm).join("")}<h3>新增教室</h3>${roomForm(null)}</details>`
   const mailHint = warns.map((w) => `<p class="warn">⚠️ ${esc(w)}</p>`).join("");
   const depositBox = since
     ? `<div class="dep on"><div><b>訂金制度：開啟中</b><p>預約後 ${DEPOSIT_HOURS} 小時內沒有被標記「已付訂金」的預約，會自動取消並寄信通知學員。確認信會附上付款說明。</p></div><button data-a="deposit-off" data-id="0">關閉</button></div>`
-    : `<div class="dep"><div><b>訂金制度：關閉中</b><p>開啟後，新預約的確認信會附上 LINE 付款說明（訂金 ${DEPOSIT_AMOUNT} 元），你在下面的預約旁按「標記已付訂金」；${DEPOSIT_HOURS} 小時內沒標記的會自動取消。開啟前的預約不受影響。</p></div><button class="go" data-a="deposit-on" data-id="0">開啟</button></div>`;
+    : `<div class="dep"><div><b>訂金制度：關閉中</b><p>開啟後，新預約的確認信會附上付款說明（訂金 ${DEPOSIT_AMOUNT} 元），你在下面的預約旁按「標記已付訂金」；${DEPOSIT_HOURS} 小時內沒標記的會自動取消。開啟前的預約不受影響。</p></div><button class="go" data-a="deposit-on" data-id="0">開啟</button></div>`;
   const html = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>預約管理</title>
 <style>body{margin:0;background:#FAF4F1;color:#554F49;font:16px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}main{max-width:680px;margin:0 auto;padding:24px 16px 60px}${NAV_CSS}h1{font-size:22px;margin:0 0 4px}.hint{color:#736861;font-size:14px;margin:0 0 20px}.warn{background:#FCEBDD;border-radius:12px;padding:8px 14px;font-size:14px;margin:0 0 8px}
 form.add{background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:16px 18px;margin:0 0 24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form.add h2{grid-column:1/-1;font-size:17px;margin:0}form.add label{display:grid;gap:4px;font-size:14px;color:#736861}form.add .full{grid-column:1/-1}
