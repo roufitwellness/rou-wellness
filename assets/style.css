@@ -47,7 +47,8 @@ nav a:hover{color:var(--accent)}
 .card .more{display:inline-block;margin-top:10px;color:var(--accent);font-size:14px}
 .all{margin-top:32px;font-size:15px}
 
-.svcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.svcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+@media (max-width:900px){.svcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .svc-img{height:230px;border-radius:999px 999px 20px 20px;overflow:hidden;background:linear-gradient(180deg,var(--rose),var(--tint) 85%)}
 .svc h3{font-family:var(--serif);font-weight:500;font-size:19px;margin-top:16px}
 .svc p{margin-top:6px;color:var(--muted);font-size:15px}

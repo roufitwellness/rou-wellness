@@ -27,6 +27,7 @@ NOTICE = "目前時間比較有限，2027 年 3 月前暫不接新學員。有�
 SERVICES = [
     {"name": "客製一對一器械式皮拉提斯", "desc": "依你的身體狀況與目標，一對一設計與調整動作。", "image": "service-1.png"},
     {"name": "一對二器械式皮拉提斯", "desc": "和朋友一起報名的兩人課，一起練習、互相督促。", "image": "service-2.png"},
+    {"name": "線上墊上皮拉提斯", "desc": "視訊一對一或一對二，在家就能跟著練習。", "image": ""},
     {"name": "淋巴引流", "desc": "一種輕柔的手技，幫助身體放鬆。", "image": "service-3.png"},
 ]
 DISCLAIMER = "本站內容為一般運動與健康促進資訊，不能取代醫療專業的評估與建議。"
@@ -409,7 +410,7 @@ def main():
               "areaServed": {"@type": "City", "name": "台中市"},
               "knowsAbout": ["器械式皮拉提斯", "重量訓練", "淋巴引流", "職能治療", "營養", "代謝健康"],
               "makesOffer": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": s["name"], "description": s["desc"],
-                              "areaServed": "台中市"}} for s in SERVICES],
+                              "areaServed": "台灣" if "線上" in s["name"] else "台中市"}} for s in SERVICES],
               "sameAs": [u for u in (IG, FB, LINE) if u]}
     website = {"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "url": SITE_URL + "/",
                "inLanguage": "zh-Hant-TW", "publisher": {"@id": SITE_URL + "/#person"}}
