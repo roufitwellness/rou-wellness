@@ -20,7 +20,7 @@ HOME_TITLE = "Rou Wellness 柔柔老師｜台中皮拉提斯與重訓教練"
 HOME_DESC = "柔柔老師是台中的皮拉提斯與重訓教練，具醫療專業背景。分享重訓與皮拉提斯的動作要點，以及營養、代謝健康與復健相關知識。"
 IG = "https://www.instagram.com/rou_wellness/"
 FB = "https://www.facebook.com/share/1CLFqLeUiY/?mibextid=wwXIfr"
-LINE = ""  # 填上 LINE 官方帳號加入好友網址，按鈕就會出現
+LINE = "https://lin.ee/RPa9rku"  # LINE 官方帳號加入好友網址；清空的話按鈕就會消失
 HERO_IMAGE = "hero.jpg"  # 放在 assets/images/ 裡，沒有這張就顯示柔和的粉色拱形
 NOTICE = "目前時間比較有限，2027 年 3 月前暫不接新學員。有任何問題，還是歡迎傳訊息給我，我會回覆你。"
 
