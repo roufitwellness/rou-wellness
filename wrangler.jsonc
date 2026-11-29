@@ -9,6 +9,8 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
+    // 找不到的網址回傳 404 狀態碼和 site/404.html 頁面，搜尋引擎才不會把錯誤網址當成正常頁面
+    "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/auth/*", "/admin", "/admin/*"]
   },
   "d1_databases": [

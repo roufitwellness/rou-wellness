@@ -463,7 +463,7 @@ const friendsFor = (service) => (SERVICES[service] && SERVICES[service].friends)
 const needsPartners = (service) => friendsFor(service) > 0;
 const BOOK_BEFORE_HOURS = 12; // 開課前幾小時停止線上預約
 const CANCEL_BEFORE_HOURS = 30; // 開課前幾小時內不能線上取消（跟預約條款第四條一致，改這裡也要改條款）
-const PREP_NOTE = "請著舒適運動服飾，並攜帶水壺與毛巾。"; // 預約成功信和上課提醒信都會附上
+const PREP_NOTE = "請穿舒適運動服和止滑襪，並攜帶水壺與毛巾。"; // 預約成功信和上課提醒信都會附上
 // 上課前一天晚上 8 點（台灣時間）寄提醒信，時間設定在 wrangler.jsonc 的 triggers（"0 12 * * *" 是世界時間中午 12 點）
 
 const ADMIN_TABS = [["home", "/admin", "首頁"], ["bk", "/admin/booking", "預約"], ["cm", "/admin/comments", "留言"], ["fb", "/admin/feedback", "回饋"]];
