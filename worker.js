@@ -711,8 +711,8 @@ async function sendReminders(env, ctx) {
 // ---------------- 候補名單 ----------------
 // 時段額滿時，學員可以加入候補。有人取消、空出位子時，依加入順序通知第一位候補，
 // 並把位子保留給他 OFFER_HOURS 小時（不超過線上預約截止時間）；時間內沒預約就換下一位。
-const OFFER_HOURS = 12;
-const WAITLIST_MAX = 10; // 每個時段最多幾組候補
+const OFFER_HOURS = 6;
+const WAITLIST_MAX = 5; // 每個時段最多幾組候補
 // 正在保留給候補學員的位子（第一個參數：現在時間 ISO）
 const HELD = "(SELECT COALESCE(SUM(w.seats), 0) FROM waitlist w WHERE w.slot_id = s.id AND w.status = 'offered' AND w.offer_expires_at > ?)";
 // 不算某位學員自己的保留（參數：現在時間 ISO、user_id）

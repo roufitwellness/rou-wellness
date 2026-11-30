@@ -33,7 +33,7 @@
     return;
   }
 
-  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='',waits={},offerHours=12;
+  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='',waits={},offerHours=6;
   var list=$('bk-slots'),form=$('bk-form'),fmsg=$('bk-msg');
 
   // ---------- 登入 ----------
