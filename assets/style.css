@@ -193,6 +193,10 @@ a.ser:hover{color:var(--accent);text-decoration:underline}
 .bk-mine ul{list-style:none;margin:10px 0 0;padding:0}
 .bk-mine li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
 .bk-mine .s{display:block;font-size:13.5px;color:var(--muted)}
+.bk-pkgs{display:grid;gap:8px;margin-top:10px}
+.bk-pkg{padding:10px 14px;border-radius:12px;background:var(--tint)}
+.bk-pkg b{font-weight:500;color:var(--accent)}
+.bk-pkg .due{display:block;font-size:13.5px;color:#9B4022;margin-top:2px}
 .bk-mine li>.s,.bk-mine .linkish{flex-shrink:0;white-space:nowrap}
 #bk-account+.bk-box,#bk-login+#bk-account+.bk-box{margin-top:40px}
 .bk-slot .r{font-size:12.5px;color:var(--muted)}

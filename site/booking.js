@@ -103,7 +103,18 @@
     api('/api/my/bookings').then(function(x){
       var box=$('bk-mine-list');box.textContent='';
       var items=(x.ok&&x.j.items)||[];
-      $('bk-mine').hidden=!items.length;
+      var pkgs=(x.ok&&x.j.packages)||[];
+      $('bk-mine').hidden=!items.length&&!pkgs.length;
+      var pk=$('bk-pkgs');
+      if(!pk){pk=el('div','bk-pkgs');pk.id='bk-pkgs';box.parentNode.insertBefore(pk,box)}
+      pk.textContent='';
+      pkgs.forEach(function(p){
+        var d=el('div','bk-pkg');
+        d.appendChild(el('b',null,p.plan));
+        d.appendChild(el('span','s','已上 '+p.used+' 堂・已預約 '+p.future+' 堂・剩 '+p.left+' 堂｜'+p.expires+' 到期'));
+        if(p.due)d.appendChild(el('span','due',p.due));
+        pk.appendChild(d);
+      });
       items.forEach(function(b){
         var li=el('li');
         var txt=el('div');txt.appendChild(el('b',null,b.when));txt.appendChild(el('span','s',b.service+(b.seats>1?'（'+b.seats+' 人）':'')+(b.room?'・'+b.room:'')));li.appendChild(txt);
@@ -219,6 +230,7 @@
         }
         if(d.partners&&d.partners.length)place.appendChild(el('p',null,'一起上課的朋友：'+d.partners.join('、')+'（共 '+(d.partners.length+1)+' 人）。'+(d.friendMail?'朋友也會收到確認信和上課提醒。':'朋友不會收到信，麻煩幫忙轉告喔！')));
         if(d.prep)place.appendChild(el('p',null,d.prep));
+        if(d.pkg)place.appendChild(el('p','bk-deposit',d.pkg.replace(/^【方案】/,'')));
         if(d.deposit){var dp=el('p','bk-deposit');dp.appendChild(el('b',null,d.payLabel||'訂金：'));dp.appendChild(document.createTextNode(d.deposit+' '));var la=el('a',null,'打開官方 LINE');la.href=d.lineUrl;la.target='_blank';la.rel='noopener';dp.appendChild(la);place.appendChild(dp)}
         $('bk-done-mail').textContent=d.mail?'確認信已寄到 '+d.email+'。沒收到的話請看一下垃圾郵件匣。':'';
         $('bk-main').hidden=true;$('bk-done').hidden=false;window.scrollTo(0,0);return;
