@@ -88,6 +88,20 @@ const BOOKING_SCHEMA = [
 )`,
   `CREATE INDEX IF NOT EXISTS packages_email ON packages (email, status)`,
   // 手動調整堂數：delta = 1 扣一堂（例如臨時取消），-1 補回一堂
+  // 候補名單：status = waiting（等待中）、offered（已通知、位子保留中）、booked、expired、left
+  `CREATE TABLE IF NOT EXISTS waitlist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slot_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  seats INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  created_at TEXT NOT NULL,
+  offered_at TEXT,
+  offer_expires_at TEXT
+)`,
+  `CREATE INDEX IF NOT EXISTS waitlist_slot ON waitlist (slot_id, status)`,
   `CREATE TABLE IF NOT EXISTS package_adjust (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   package_id INTEGER NOT NULL,
@@ -694,6 +708,98 @@ async function sendReminders(env, ctx) {
   });
 }
 
+// ---------------- 候補名單 ----------------
+// 時段額滿時，學員可以加入候補。有人取消、空出位子時，依加入順序通知第一位候補，
+// 並把位子保留給他 OFFER_HOURS 小時（不超過線上預約截止時間）；時間內沒預約就換下一位。
+const OFFER_HOURS = 6;
+const WAITLIST_MAX = 5; // 每個時段最多幾組候補
+// 正在保留給候補學員的位子（第一個參數：現在時間 ISO）
+const HELD = "(SELECT COALESCE(SUM(w.seats), 0) FROM waitlist w WHERE w.slot_id = s.id AND w.status = 'offered' AND w.offer_expires_at > ?)";
+// 不算某位學員自己的保留（參數：現在時間 ISO、user_id）
+const HELD_OTHERS = "(SELECT COALESCE(SUM(w.seats), 0) FROM waitlist w WHERE w.slot_id = s.id AND w.status = 'offered' AND w.offer_expires_at > ? AND w.user_id != ?)";
+const twShort = (iso) => { const t = new Date(Date.parse(iso) + 8 * 3600 * 1000); return `${t.getUTCMonth() + 1}/${t.getUTCDate()} ${t.toISOString().slice(11, 16)}`; };
+const slotCloseAt = (startsAt) => Date.parse(startsAt.replace(" ", "T") + ":00+08:00") - BOOK_BEFORE_HOURS * 3600 * 1000;
+
+function mailOffer(origin, w, s, until) {
+  const when = zhWhen(s.starts_at, s.minutes);
+  return {
+    to: w.email,
+    subject: `候補有空位了：${when} ${s.service}`,
+    body: `${w.name} 您好，\n\n您候補的這堂課有空位了：\n\n課程：${s.service}\n時間：${when}\n\n這個位子會為您保留到 ${twShort(until)}，請在這之前到 ${origin}/booking/ 登入，選這個時段完成預約。超過時間沒有預約，位子就會讓給下一位候補的同學。\n\n如果不需要了，也可以在預約頁的「我的預約」退出候補。${SIGN}`,
+    teacherSubject: `已通知候補：${w.name}（${when} ${s.service}）`,
+    teacherBody: `${when} ${s.service} 空出位子，已通知候補的 ${w.name}（${w.email}），保留到 ${twShort(until)}。\n\n管理頁：${origin}/admin/booking`,
+  };
+}
+
+// 檢查某個時段有沒有空位可以給候補；有的話依序通知
+async function promoteWaitlist(env, ctx, slotId, origin = SITE_ORIGIN) {
+  const nowIso = new Date().toISOString();
+  await env.DB.prepare("UPDATE waitlist SET status = 'expired' WHERE slot_id = ? AND status = 'offered' AND offer_expires_at <= ?").bind(slotId, nowIso).run();
+  const s = await env.DB.prepare(`SELECT s.*, ${TAKEN} AS taken, ${HELD} AS held FROM slots s WHERE s.id = ?`).bind(nowIso, slotId).first();
+  if (!s || s.status !== "open") return;
+  const closeAt = slotCloseAt(s.starts_at);
+  if (closeAt <= Date.now() + 10 * 60 * 1000) return; // 快截止了，來不及通知
+  let free = s.capacity - s.taken - s.held;
+  if (free <= 0) return;
+  const { results: q } = await env.DB.prepare("SELECT * FROM waitlist WHERE slot_id = ? AND status = 'waiting' ORDER BY id").bind(slotId).all();
+  const until = new Date(Math.min(Date.now() + OFFER_HOURS * 3600 * 1000, closeAt)).toISOString();
+  for (const w of q || []) {
+    if (free <= 0) break;
+    if (w.seats > free) continue;
+    const r = await env.DB.prepare("UPDATE waitlist SET status = 'offered', offered_at = ?, offer_expires_at = ? WHERE id = ? AND status = 'waiting'").bind(nowIso, until, w.id).run();
+    if (!r.meta || r.meta.changes !== 1) continue;
+    free -= w.seats;
+    sendMail(env, ctx, mailOffer(origin, w, s, until));
+  }
+}
+
+// 每小時：保留時間到了的換下一位，其他有空位的時段也補通知
+async function promoteAll(env, ctx) {
+  if (!env.DB) return;
+  await init(env);
+  const { results } = await env.DB.prepare(
+    "SELECT DISTINCT w.slot_id FROM waitlist w JOIN slots s ON s.id = w.slot_id WHERE w.status IN ('waiting', 'offered') AND s.starts_at > ?"
+  ).bind(twNow()).all();
+  for (const r of results || []) await promoteWaitlist(env, ctx, r.slot_id);
+}
+
+// 學員加入或退出候補
+async function waitlistAction(req, env, ctx, url, user) {
+  let d; try { d = await req.json(); } catch { return json({ ok: false, error: "格式不正確" }, 400); }
+  const slotId = Number(d.slot_id);
+  if (!Number.isInteger(slotId)) return json({ ok: false, error: "請先選擇時段" }, 400);
+  if (d.action === "leave") {
+    const w = await env.DB.prepare("SELECT * FROM waitlist WHERE slot_id = ? AND user_id = ? AND status IN ('waiting', 'offered')").bind(slotId, user.id).first();
+    if (!w) return json({ ok: true });
+    await env.DB.prepare("UPDATE waitlist SET status = 'left' WHERE id = ?").bind(w.id).run();
+    if (w.status === "offered") await promoteWaitlist(env, ctx, slotId, url.origin);
+    return json({ ok: true });
+  }
+  const nowIso = new Date().toISOString();
+  const s = await env.DB.prepare(`SELECT s.id, s.service, s.starts_at, s.minutes, s.capacity, s.status, ${TAKEN} AS taken, ${HELD} AS held FROM slots s WHERE s.id = ?`)
+    .bind(nowIso, slotId).first();
+  if (!s || s.status !== "open" || s.starts_at <= twNow(BOOK_BEFORE_HOURS)) return json({ ok: false, error: "這個時段已經截止或關閉了。" }, 409);
+  const seats = 1 + friendsFor(s.service);
+  if (s.capacity - s.taken - s.held >= seats) return json({ ok: false, error: "這個時段現在有空位，可以直接預約喔！", free: true }, 409);
+  const mine = await env.DB.prepare("SELECT id FROM bookings WHERE slot_id = ? AND user_id = ? AND status = 'booked'").bind(slotId, user.id).first();
+  if (mine) return json({ ok: false, error: "你已經預約這個時段了。" }, 409);
+  const dup = await env.DB.prepare("SELECT id FROM waitlist WHERE slot_id = ? AND user_id = ? AND status IN ('waiting', 'offered')").bind(slotId, user.id).first();
+  if (dup) return json({ ok: false, error: "你已經在這個時段的候補名單上了。" }, 409);
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM waitlist WHERE slot_id = ? AND status IN ('waiting', 'offered')").bind(slotId).first();
+  if (n && n.n >= WAITLIST_MAX) return json({ ok: false, error: "這個時段的候補已經滿了，請選其他時段。" }, 409);
+  const name = String(d.name || user.name || "").trim().slice(0, 30) || user.email.split("@")[0];
+  const r = await env.DB.prepare("INSERT INTO waitlist (slot_id, user_id, email, name, seats, status, created_at) VALUES (?, ?, ?, ?, ?, 'waiting', ?)")
+    .bind(slotId, user.id, user.email, name, seats, nowIso).run();
+  const id = r.meta && r.meta.last_row_id;
+  const pos = await env.DB.prepare("SELECT COUNT(*) AS n FROM waitlist WHERE slot_id = ? AND status IN ('waiting', 'offered') AND id <= ?").bind(slotId, id).first();
+  const when = zhWhen(s.starts_at, s.minutes);
+  sendMail(env, ctx, {
+    teacherSubject: `新候補：${when} ${s.service}（${name}）`,
+    teacherBody: `${name}（${user.email}）加入了候補，目前是第 ${pos.n} 位。\n\n課程：${s.service}\n時間：${when}\n\n有人取消時，系統會自動依序通知候補的學員。\n\n管理頁：${url.origin}/admin/booking`,
+  });
+  return json({ ok: true, position: pos.n, offerHours: OFFER_HOURS });
+}
+
 // ---------------- 堂數卡（包堂方案）----------------
 // 老師在 /admin/students 登記學員買的方案。學員用同一個 Email 預約方案對應的課程時，這堂會自動算進方案。
 // 已上 = 方案裡已經上過的課 + 手動扣的堂數；已預約 = 方案裡還沒上的課；剩餘 = 總堂數 − 已上 − 已預約。
@@ -1128,18 +1234,28 @@ async function myBookings(env, user) {
      WHERE b.user_id = ? AND b.status = 'booked' AND s.starts_at > ? ORDER BY s.starts_at LIMIT 50`
   ).bind(user.id, twNow()).all();
   const cut = twNow(CANCEL_BEFORE_HOURS);
+  const nowIso = new Date().toISOString();
+  const { results: wl } = await env.DB.prepare(
+    `SELECT w.slot_id, w.status, w.offer_expires_at, s.service, s.starts_at, s.minutes,
+       (SELECT COUNT(*) FROM waitlist x WHERE x.slot_id = w.slot_id AND x.status IN ('waiting', 'offered') AND x.id <= w.id) AS pos
+     FROM waitlist w JOIN slots s ON s.id = w.slot_id
+     WHERE w.user_id = ? AND w.status IN ('waiting', 'offered') AND s.status = 'open' AND s.starts_at > ? ORDER BY s.starts_at`
+  ).bind(user.id, twNow(BOOK_BEFORE_HOURS)).all();
+  const waits = (wl || []).filter((w) => w.status === "waiting" || w.offer_expires_at > nowIso).map((w) => ({
+    slot_id: w.slot_id, service: w.service, when: zhWhen(w.starts_at, w.minutes), offered: w.status === "offered", until: w.offer_expires_at ? twShort(w.offer_expires_at) : "", pos: w.pos,
+  }));
   const { results: pk } = await env.DB.prepare("SELECT * FROM packages WHERE lower(email) = lower(?) AND status = 'active' ORDER BY expires_on").bind(user.email).all();
   const st = await packageStats(env, pk || []);
   return json({ ok: true, items: (results || []).map((b) => ({
     id: b.id, service: b.service, when: zhWhen(b.starts_at, b.minutes), room: b.room || "", seats: b.seats || 1, canCancel: b.starts_at > cut,
   })), packages: (pk || []).map((p) => ({ plan: p.plan, used: st[p.id].used, future: st[p.id].future, left: st[p.id].left, expires: ymd(p.expires_on),
-    due: secondDueText(p) })) }, 200, { "cache-control": "no-store" });
+    due: secondDueText(p) })), waits, offerHours: OFFER_HOURS }, 200, { "cache-control": "no-store" });
 }
 
 async function myCancel(req, env, ctx, url, user) {
   let d; try { d = await req.json(); } catch { return json({ ok: false }, 400); }
   const b = await env.DB.prepare(
-    "SELECT b.id, b.name, b.email, b.status, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.id = ? AND b.user_id = ?"
+    "SELECT b.id, b.slot_id, b.name, b.email, b.status, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.id = ? AND b.user_id = ?"
   ).bind(Number(d.id), user.id).first();
   if (!b) return json({ ok: false, error: "找不到這筆預約。" }, 404);
   return doCancel(env, ctx, url, b);
@@ -1154,12 +1270,12 @@ function sameSite(req, url) {
 
 async function listSlots(env) {
   const { results } = await env.DB.prepare(
-    `SELECT s.id, s.service, s.starts_at, s.minutes, s.capacity, r.name AS room, ${TAKEN} AS taken
+    `SELECT s.id, s.service, s.starts_at, s.minutes, s.capacity, r.name AS room, ${TAKEN} AS taken, ${HELD} AS held
      FROM slots s ${ROOM_JOIN} WHERE s.status = 'open' AND s.starts_at > ? ORDER BY s.starts_at LIMIT 200`
-  ).bind(twNow(BOOK_BEFORE_HOURS)).all();
+  ).bind(new Date().toISOString(), twNow(BOOK_BEFORE_HOURS)).all();
   const items = (results || []).map((r) => ({
     id: r.id, service: r.service, date: r.starts_at.slice(0, 10), when: zhWhen(r.starts_at, r.minutes),
-    left: Math.max(0, r.capacity - r.taken), room: r.room || "", group: needsPartners(r.service), friends: friendsFor(r.service),
+    left: Math.max(0, r.capacity - r.taken - r.held), room: r.room || "", group: needsPartners(r.service), friends: friendsFor(r.service),
   }));
   return json({ ok: true, items, bookBeforeHours: BOOK_BEFORE_HOURS, cancelBeforeHours: CANCEL_BEFORE_HOURS }, 200, { "cache-control": "no-store" });
 }
@@ -1202,9 +1318,9 @@ async function book(req, env, ctx, url, user) {
     `INSERT INTO bookings (slot_id, user_id, name, email, contact, note, status, token, created_at, seats, partners, terms_version, agreed_at)
      SELECT s.id, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ? FROM slots s
      WHERE s.id = ? AND s.status = 'open' AND s.starts_at > ?
-       AND ${TAKEN} + ? <= s.capacity`
+       AND ${TAKEN} + ? + ${HELD_OTHERS} <= s.capacity`
   ).bind(user.id, name, email, contact, note, token, new Date().toISOString(), seats, partners.length ? JSON.stringify(partners) : "", termsVersion, new Date().toISOString(),
-    slotId, twNow(BOOK_BEFORE_HOURS), seats).run();
+    slotId, twNow(BOOK_BEFORE_HOURS), seats, new Date().toISOString(), user.id).run();
   if (!r.meta || r.meta.changes !== 1) {
     const left = await env.DB.prepare(`SELECT s.capacity - ${TAKEN} AS n FROM slots s WHERE s.id = ? AND s.status = 'open' AND s.starts_at > ?`)
       .bind(slotId, twNow(BOOK_BEFORE_HOURS)).first();
@@ -1212,6 +1328,7 @@ async function book(req, env, ctx, url, user) {
     return json({ ok: false, error: "這個時段剛好額滿或已關閉，請選其他時段。", full: true }, 409);
   }
   await env.DB.prepare("UPDATE users SET name = ?, phone = ? WHERE id = ?").bind(name, contact, user.id).run();
+  await env.DB.prepare("UPDATE waitlist SET status = 'booked' WHERE slot_id = ? AND user_id = ? AND status IN ('waiting', 'offered')").bind(slotId, user.id).run();
   const s = await env.DB.prepare(`SELECT s.service, s.starts_at, s.minutes, ${ROOM_COLS} FROM slots s ${ROOM_JOIN} WHERE s.id = ?`).bind(slotId).first();
   const when = zhWhen(s.starts_at, s.minutes);
   const bookingId = (r.meta && r.meta.last_row_id) || ((await env.DB.prepare("SELECT id FROM bookings WHERE token = ?").bind(token).first()) || {}).id;
@@ -1227,7 +1344,7 @@ async function bookingByToken(env, token) {
   if (!token || token.length < 20 || token.length > 40) return null;
   await init(env);
   return env.DB.prepare(
-    `SELECT b.id, b.name, b.email, b.status, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.token = ?`
+    `SELECT b.id, b.slot_id, b.name, b.email, b.status, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.token = ?`
   ).bind(token).first();
 }
 
@@ -1249,7 +1366,10 @@ async function doCancel(env, ctx, url, b) {
   if (b.status !== "booked") return json({ ok: true });
   if (b.starts_at <= twNow(CANCEL_BEFORE_HOURS)) return json({ ok: false, error: `開課前 ${CANCEL_BEFORE_HOURS} 小時內無法線上取消，請直接傳訊息給老師。` }, 409);
   const r = await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked'").bind(new Date().toISOString(), b.id).run();
-  if (r.meta && r.meta.changes === 1) notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, false);
+  if (r.meta && r.meta.changes === 1) {
+    notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, false);
+    if (b.slot_id) await promoteWaitlist(env, ctx, b.slot_id, url.origin); // 空出來的位子通知候補
+  }
   return json({ ok: true });
 }
 
@@ -1269,6 +1389,18 @@ async function bookingAdminPage(env, url) {
     ).bind(...ids).all();
     for (const b of bs || []) (bySlot[b.slot_id] ||= []).push(b);
   }
+  const wlBySlot = {};
+  if (ids.length) {
+    const { results: ws } = await env.DB.prepare(
+      `SELECT * FROM waitlist WHERE status IN ('waiting', 'offered') AND slot_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).bind(...ids).all();
+    for (const w of ws || []) (wlBySlot[w.slot_id] ||= []).push(w);
+  }
+  const nowIsoAdmin = new Date().toISOString();
+  const waitInfo = (sid) => {
+    const ws = wlBySlot[sid] || [];
+    if (!ws.length) return "";
+    return `<p class="wl">候補：${ws.map((w, i) => `${"①②③④⑤⑥⑦⑧⑨⑩"[i] || i + 1 + "."} ${esc(w.name)}${w.seats > 1 ? `（${w.seats} 人）` : ""}${w.status === "offered" ? (w.offer_expires_at > nowIsoAdmin ? `<span class="x">（已通知，保留到 ${esc(twShort(w.offer_expires_at))}）</span>` : '<span class="x">（保留時間已過）</span>') : ""}`).join("　")}</p>`;
+  };
   const since = await depositSince(env);
   const payInfo = (b, online) => {
     if (b.package_id && b.status === "booked") return `<div class="pay paid">📦 用方案堂數 <a href="/admin/students#p${b.package_id}">看方案</a></div>`;
@@ -1297,7 +1429,7 @@ ${parsePartners(b.partners).map((x) => `<div class="note">朋友：${esc(x.name)
       ? `<button class="go" data-a="open" data-id="${s.id}">重新開放</button>`
       : `<button data-a="close" data-id="${s.id}">關閉時段</button>`;
     return `${head}<article class="${s.status === "closed" ? "s-closed" : ""}"><div class="top"><span><b>${esc(zhWhen(s.starts_at, s.minutes).split("）")[1])}</b>　${esc(s.service)}${s.room ? `　<span class="room">📍${esc(s.room)}</span>` : ""}</span>${state}</div>
-<p class="cnt">已預約 ${taken} / ${s.capacity} 人</p>${people ? `<ul>${people}</ul>` : ""}
+<p class="cnt">已預約 ${taken} / ${s.capacity} 人</p>${people ? `<ul>${people}</ul>` : ""}${waitInfo(s.id)}
 <div class="btns">${toggle}<button class="del" data-a="delete" data-id="${s.id}" data-n="${active.length}">刪除</button></div></article>`;
   }).join("") || `<p class="hint">${past ? "沒有過去的時段。" : "還沒有開放的時段，用上面的表單新增吧。"}</p>`;
   const { results: rooms = [] } = await env.DB.prepare("SELECT * FROM rooms ORDER BY id").all();
@@ -1333,7 +1465,7 @@ h2.day{font-size:16px;margin:26px 0 8px;color:#A25D69}
 article{background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:14px 18px;margin-bottom:12px}.s-closed{opacity:.65}.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.tag{font-size:13px;color:#2F6F5E}.tag.full{color:#A25D69}.tag.closed{color:#736861}.cnt{margin:2px 0;font-size:14px;color:#736861}
 ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px dashed #EBD7D9;word-break:break-word}li.b-cancelled{color:#A99D96}li a{color:#A25D69}.x{font-size:13px}.note{font-size:14px;color:#736861;white-space:pre-wrap}
 .btns{display:flex;gap:10px;margin-top:10px}button{font:inherit;font-size:14px;padding:5px 14px;border-radius:999px;border:1px solid #A25D69;background:#fff;color:#A25D69;cursor:pointer;white-space:nowrap}button.go{background:#A25D69;color:#fff}button.del{border-color:#C9B8B0;color:#736861}
-.room{font-size:14px;color:#736861}
+.room{font-size:14px;color:#736861}.wl{margin:8px 0 0;font-size:14px;color:#A25D69;background:#F8E5E9;border-radius:10px;padding:4px 12px}
 .dep{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:12px 16px;margin:0 0 16px}.dep.on{border-color:#2F6F5E}.dep p{margin:2px 0 0;font-size:13.5px;color:#736861}
 .pay{font-size:14px;margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pay.paid{color:#2F6F5E}.pay.due{color:#A25D69}.pay button{font-size:13px;padding:2px 12px}button.link{border:0;background:none;color:#736861;text-decoration:underline;padding:0}
 details.rooms{margin-top:36px;background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:14px 18px}details.rooms summary{cursor:pointer;font-weight:500}details.rooms h3{font-size:15px;margin:18px 0 6px}
@@ -1427,23 +1559,25 @@ async function bookingAdminAction(req, env, ctx, url) {
   else if (d.action === "unpaid") await env.DB.prepare("UPDATE bookings SET paid_at = NULL WHERE id = ?").bind(id).run();
   else if (d.action === "room-delete") await env.DB.prepare("DELETE FROM rooms WHERE id = ?").bind(id).run();
   else if (d.action === "close") await env.DB.prepare("UPDATE slots SET status = 'closed' WHERE id = ?").bind(id).run();
-  else if (d.action === "open") await env.DB.prepare("UPDATE slots SET status = 'open' WHERE id = ?").bind(id).run();
+  else if (d.action === "open") { await env.DB.prepare("UPDATE slots SET status = 'open' WHERE id = ?").bind(id).run(); await promoteWaitlist(env, ctx, id, url.origin); }
   else if (d.action === "delete") {
     const { results: bs } = await env.DB.prepare(
       "SELECT b.name, b.email, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.slot_id = ? AND b.status = 'booked'"
     ).bind(id).all();
     await env.DB.batch([
     env.DB.prepare("DELETE FROM bookings WHERE slot_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM waitlist WHERE slot_id = ?").bind(id),
       env.DB.prepare("DELETE FROM slots WHERE id = ?").bind(id),
     ]);
     for (const b of bs || []) if (b.starts_at > twNow()) notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, true);
   }
   else if (d.action === "cancel-booking") {
     const b = await env.DB.prepare(
-      "SELECT b.name, b.email, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.id = ? AND b.status = 'booked'"
+      "SELECT b.slot_id, b.name, b.email, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.id = ? AND b.status = 'booked'"
     ).bind(id).first();
     const r = await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked'").bind(new Date().toISOString(), id).run();
     if (b && r.meta && r.meta.changes === 1 && b.starts_at > twNow()) notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, true);
+    if (b && r.meta && r.meta.changes === 1) await promoteWaitlist(env, ctx, b.slot_id, url.origin);
   }
   else return json({ ok: false }, 400);
   return json({ ok: true });
@@ -1452,7 +1586,7 @@ async function bookingAdminAction(req, env, ctx, url) {
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "0 12 * * *") { ctx.waitUntil(sendReminders(env, ctx)); ctx.waitUntil(packageNotices(env, ctx)); } // 每天晚上 8 點
-    else ctx.waitUntil(cancelUnpaid(env, ctx)); // 每小時檢查訂金
+    else ctx.waitUntil(cancelUnpaid(env, ctx).then(() => promoteAll(env, ctx))); // 每小時：檢查訂金，再看候補有沒有位子
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -1478,6 +1612,7 @@ export default {
         if (!user) return json({ ok: false, error: "請先登入。", login: true }, 401);
         if (p === "/api/booking") return req.method === "POST" ? await book(req, env, ctx, url, user) : json({ ok: false }, 405);
         if (p === "/api/my/bookings") return await myBookings(env, user);
+        if (p === "/api/my/waitlist") return req.method === "POST" ? await waitlistAction(req, env, ctx, url, user) : json({ ok: false }, 405);
         if (p === "/api/my/cancel") return req.method === "POST" ? await myCancel(req, env, ctx, url, user) : json({ ok: false }, 405);
         return json({ ok: false }, 404);
       }
