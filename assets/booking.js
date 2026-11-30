@@ -33,7 +33,7 @@
     return;
   }
 
-  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='';
+  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='',waits={},offerHours=12;
   var list=$('bk-slots'),form=$('bk-form'),fmsg=$('bk-msg');
 
   // ---------- 登入 ----------
@@ -104,7 +104,11 @@
       var box=$('bk-mine-list');box.textContent='';
       var items=(x.ok&&x.j.items)||[];
       var pkgs=(x.ok&&x.j.packages)||[];
-      $('bk-mine').hidden=!items.length&&!pkgs.length;
+      var wl=(x.ok&&x.j.waits)||[];
+      waits={};wl.forEach(function(w){waits[w.slot_id]=w});
+      if(x.ok&&x.j.offerHours)offerHours=x.j.offerHours;
+      if(slots.length)render();
+      $('bk-mine').hidden=!items.length&&!pkgs.length&&!wl.length;
       var pk=$('bk-pkgs');
       if(!pk){pk=el('div','bk-pkgs');pk.id='bk-pkgs';box.parentNode.insertBefore(pk,box)}
       pk.textContent='';
@@ -131,7 +135,43 @@
         }else li.appendChild(el('span','s','要取消請傳訊息給老師'));
         box.appendChild(li);
       });
+      wl.forEach(function(w){
+        var li=el('li','bk-wait'+(w.offered?' offered':''));
+        var txt=el('div');txt.appendChild(el('b',null,w.when));
+        txt.appendChild(el('span','s',w.service+(w.offered?'・有空位了！保留給你到 '+w.until:'・候補中（第 '+w.pos+' 位）')));li.appendChild(txt);
+        if(w.offered){
+          var go=el('button','linkish','去預約');go.type='button';
+          go.addEventListener('click',function(){var s=slots.filter(function(x){return x.id===w.slot_id})[0];if(s){chosen=s;filter='';render();openForm()}});
+          li.appendChild(go);
+        }else{
+          var lv=el('button','linkish','退出候補');lv.type='button';
+          lv.addEventListener('click',function(){leaveWait(w,lv)});
+          li.appendChild(lv);
+        }
+        box.appendChild(li);
+      });
     }).catch(function(){});
+  }
+
+  // ---------- 候補 ----------
+  function joinWait(s){
+    if(!user){
+      $('bk-login-msg').textContent='請先登入，就能候補 '+s.when+' 的課。';
+      $('bk-login').scrollIntoView({behavior:'smooth',block:'start'});
+      return;
+    }
+    if(!confirm(s.when+' '+s.service+' 已經額滿了。\n\n要加入候補嗎？有人取消時會寄信通知你，位子會保留給你 '+offerHours+' 小時。'))return;
+    api('/api/my/waitlist',{action:'join',slot_id:s.id,name:form.name.value}).then(function(r){
+      if(r.ok){alert('已加入候補，你是第 '+r.j.position+' 位。有空位時會寄信通知你。');loadMine()}
+      else{alert(r.j.error||FAIL);if(r.j.free)fetchSlots()}
+    }).catch(function(){alert(FAIL)});
+  }
+  function leaveWait(w,btn){
+    if(!confirm('確定要退出 '+w.when+' 的候補嗎？'))return;
+    if(btn)btn.disabled=true;
+    api('/api/my/waitlist',{action:'leave',slot_id:w.slot_id}).then(function(r){
+      if(r.ok){loadMine();fetchSlots()}else{alert(r.j.error||FAIL);if(btn)btn.disabled=false}
+    }).catch(function(){alert(FAIL);if(btn)btn.disabled=false});
   }
 
   // ---------- 時段 ----------
@@ -163,9 +203,14 @@
       b.appendChild(el('span','t',s.when.split('）')[1]));
       b.appendChild(el('span','s',s.service));
       if(s.room)b.appendChild(el('span','r','📍'+s.room));
-      var need=1+(s.friends||0),full=s.left<need;
-      b.appendChild(el('span','n',full?'已額滿':s.friends?need+' 人課・需自己找'+(s.friends===1?'一位':s.friends+' 位')+'朋友':(s.left===1?'可預約':'剩 '+s.left+' 位')));
-      if(full){b.disabled=true}
+      var need=1+(s.friends||0),w=waits[s.id],held=w&&w.offered,full=!held&&s.left<need;
+      var label=held?'保留給你到 '+w.until:full?(w?'候補中・第 '+w.pos+' 位':'已額滿・可以候補'):s.friends?need+' 人課・需自己找'+(s.friends===1?'一位':s.friends+' 位')+'朋友':(s.left===1?'可預約':'剩 '+s.left+' 位');
+      b.appendChild(el('span','n',label));
+      if(held)b.className+=' held';
+      if(full){
+        b.className+=' full';
+        b.addEventListener('click',function(){if(w)leaveWait(w);else joinWait(s)});
+      }
       else b.addEventListener('click',function(){chosen=s;render();openForm()});
       grid.appendChild(b);
     });
