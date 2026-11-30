@@ -67,6 +67,34 @@ const BOOKING_SCHEMA = [
   ip_hash TEXT
 )`,
   `CREATE TABLE IF NOT EXISTS admin_fails (ip_hash TEXT NOT NULL, at TEXT NOT NULL)`,
+  // 堂數卡：學員買的包堂方案（老師在 /admin/students 登記）
+  `CREATE TABLE IF NOT EXISTS packages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  service TEXT NOT NULL,
+  total INTEGER NOT NULL,
+  price INTEGER NOT NULL DEFAULT 0,
+  installments INTEGER NOT NULL DEFAULT 1,
+  paid1_at TEXT,
+  paid2_at TEXT,
+  starts_on TEXT NOT NULL,
+  expires_on TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  expiry_notified_at TEXT,
+  created_at TEXT NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS packages_email ON packages (email, status)`,
+  // 手動調整堂數：delta = 1 扣一堂（例如臨時取消），-1 補回一堂
+  `CREATE TABLE IF NOT EXISTS package_adjust (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  package_id INTEGER NOT NULL,
+  delta INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+)`,
 ];
 // 文章留言與按讚。留言送出就公開，老師可以在 /admin/comments 隱藏或刪除
 const POST_SCHEMA = [
@@ -93,7 +121,8 @@ const POST_SCHEMA = [
 async function migrate(env) {
   const add = [["slots", "room_id", "INTEGER"], ["bookings", "reminded_at", "TEXT"],
     ["bookings", "seats", "INTEGER NOT NULL DEFAULT 1"], ["bookings", "partners", "TEXT NOT NULL DEFAULT ''"],
-    ["bookings", "terms_version", "TEXT"], ["bookings", "agreed_at", "TEXT"], ["bookings", "paid_at", "TEXT"]];
+    ["bookings", "terms_version", "TEXT"], ["bookings", "agreed_at", "TEXT"], ["bookings", "paid_at", "TEXT"],
+    ["bookings", "package_id", "INTEGER"]];
   for (const [table, col, type] of add) {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
     if (!(results || []).some((c) => c.name === col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
@@ -413,6 +442,7 @@ async function adminHome(env, url) {
   const rooms = await one("SELECT COUNT(*) AS n FROM rooms");
   const todo = [];
   if (unpaid) todo.push(["/admin/booking", `${unpaid} 筆預約還沒付訂金`, "到預約頁標記「已付訂金」"]);
+  for (const t of await packageTodos(env)) todo.push(t);
   if (newComments) todo.push(["/admin/comments", `${newComments} 則新留言`, "看看有沒有要回覆或隱藏的"]);
   if (pendingFb) todo.push(["/admin/feedback", `${pendingFb} 則學員回饋等你公開`, "按「公開」才會顯示在網站上"]);
   const setup = [!mailOn(env), !googleOn(env) && !mailOn(env), !rooms, !env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY].filter(Boolean).length;
@@ -475,7 +505,7 @@ const prepFor = (service) => (isOnline(service) ? PREP_ONLINE : PREP_NOTE);
 const onlinePayNote = () => `線上課程不收訂金，請於預約後 ${DEPOSIT_HOURS} 小時內至官方 LINE（${LINE_URL}）取得付款資訊並付清這堂課的費用，再於 LINE 回傳後五碼或截圖。`;
 // 上課前一天晚上 8 點（台灣時間）寄提醒信，時間設定在 wrangler.jsonc 的 triggers（"0 12 * * *" 是世界時間中午 12 點）
 
-const ADMIN_TABS = [["home", "/admin", "首頁"], ["bk", "/admin/booking", "預約"], ["cm", "/admin/comments", "留言"], ["fb", "/admin/feedback", "回饋"]];
+const ADMIN_TABS = [["home", "/admin", "首頁"], ["bk", "/admin/booking", "預約"], ["st", "/admin/students", "學員"], ["cm", "/admin/comments", "留言"], ["fb", "/admin/feedback", "回饋"]];
 const ADMIN_NAV = (on) => `<nav class="anav">${ADMIN_TABS.map(([k, href, label]) => `<a href="${href}"${on === k ? ' class="on"' : ""}>${label}</a>`).join("")}</nav>`;
 const NAV_CSS = `.anav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.anav a{padding:4px 14px;border-radius:999px;border:1px solid #EBD7D9;color:#736861;text-decoration:none;font-size:14px}.anav a.on{background:#A25D69;border-color:#A25D69;color:#fff}`;
 
@@ -586,16 +616,16 @@ function mailBooked(origin, b) {
   return {
     to: b.email,
     subject: `預約完成：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
+    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.pkg ? `\n${pkgNote(b.pkg)}` : isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
     teacherSubject: `新預約：${b.when} ${b.service}（${b.name}）`,
-    teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
+    teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n${b.pkg ? `方案：${b.pkg.plan} 第 ${b.pkg.n} 堂，之後剩 ${b.pkg.left} 堂${b.pkg.due2 ? `（第二期 ${money(b.pkg.due2)} 還沒付）` : ""}\n` : ""}姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
   };
 }
 function mailReminder(b) {
   return {
     to: b.email,
     subject: `明天上課提醒：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n提醒您明天有課：${b.when} ${atRoom(b)}${b.service}。\n${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信或傳訊息給我。期待明天見面！${SIGN}`,
+    body: `${b.name} 您好，\n\n提醒您明天有課：${b.when} ${atRoom(b)}${b.service}。\n${b.pkg && b.pkg.due2 && b.pkg.n >= SECOND_DUE_AT ? `\n${pkgNote(b.pkg)}` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n臨時需要取消或改時間，請直接回覆這封信或傳訊息給我。期待明天見面！${SIGN}`,
   };
 }
 function mailCancelled(origin, b, byTeacher) {
@@ -633,9 +663,14 @@ async function sendReminders(env, ctx) {
     const now = new Date().toISOString();
     await env.DB.batch(todo.map((b) => env.DB.prepare("UPDATE bookings SET reminded_at = ? WHERE id = ?").bind(now, b.id)));
     const slotById = Object.fromEntries(slots.map((x) => [x.id, x]));
+    const pkgIds = [...new Set(todo.map((b) => b.package_id).filter(Boolean))];
+    const pkgs = pkgIds.length ? ((await env.DB.prepare(`SELECT * FROM packages WHERE id IN (${pkgIds.map(() => "?").join(",")})`).bind(...pkgIds).all()).results || []) : [];
+    const pstats = await packageStats(env, pkgs);
+    const pkgById = Object.fromEntries(pkgs.map((x) => [x.id, x]));
     for (const b of todo) {
       const sl = slotById[b.slot_id];
-      notify(env, ctx, "reminder", "", { ...sl, ...b, partners: parsePartners(b.partners), when: zhWhen(sl.starts_at, sl.minutes) });
+      const pk = b.package_id && pkgById[b.package_id] ? pkgInfo(pkgById[b.package_id], pstats[b.package_id], b.id) : null;
+      notify(env, ctx, "reminder", "", { ...sl, ...b, pkg: pk, partners: parsePartners(b.partners), when: zhWhen(sl.starts_at, sl.minutes) });
     }
   }
 
@@ -657,6 +692,273 @@ async function sendReminders(env, ctx) {
     teacherSubject: `明天的課表：${day}，共 ${show.length} 堂`,
     teacherBody: `明天 ${day} 的課表\n\n${lines.join("\n\n")}\n\n（這封信每天晚上 8 點自動寄出，明天沒課就不會寄。）`,
   });
+}
+
+// ---------------- 堂數卡（包堂方案）----------------
+// 老師在 /admin/students 登記學員買的方案。學員用同一個 Email 預約方案對應的課程時，這堂會自動算進方案。
+// 已上 = 方案裡已經上過的課 + 手動扣的堂數；已預約 = 方案裡還沒上的課；剩餘 = 總堂數 − 已上 − 已預約。
+// 學員在時限前自己取消，堂數會自動退回；30 小時內臨時取消要扣堂的話，老師在學員頁按「扣一堂」。
+const PLANS = {
+  "一對一器械 6 堂": { service: "客製一對一器械式皮拉提斯課程", total: 6, months: 2, price: 10200 },
+};
+const SECOND_DUE_AT = 4; // 分兩期付款時，第二期要在第幾堂課前付清
+const EXPIRY_NOTICE_DAYS = 14; // 方案到期前幾天寄信提醒學員（還有剩堂數才寄）
+
+function addMonths(date, months) {
+  const [y, m, d] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+const ymd = (date) => String(date || "").replace(/-/g, "/");
+const money = (n) => "$" + Number(n || 0).toLocaleString("en-US");
+const firstPart = (p) => (p.installments === 2 ? Math.ceil((p.price || 0) / 2) : p.price || 0);
+const secondPart = (p) => (p.installments === 2 ? (p.price || 0) - firstPart(p) : 0);
+const secondDueText = (p) => (p.installments === 2 && !p.paid2_at ? `第二期 ${money(secondPart(p))} 請在第 ${SECOND_DUE_AT} 堂課前付清` : "");
+
+// 一次算好多個方案的堂數，classes 依上課時間排序
+async function packageStats(env, pkgs) {
+  const out = {};
+  for (const p of pkgs) out[p.id] = { past: 0, future: 0, adjust: 0, classes: [], adjusts: [] };
+  const ids = pkgs.map((p) => p.id);
+  if (ids.length) {
+    const q = ids.map(() => "?").join(",");
+    const now = twNow();
+    const { results: bs } = await env.DB.prepare(
+      `SELECT b.id, b.package_id, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id
+       WHERE b.status = 'booked' AND b.package_id IN (${q}) ORDER BY s.starts_at`).bind(...ids).all();
+    for (const b of bs || []) { const o = out[b.package_id]; if (b.starts_at <= now) o.past++; else o.future++; o.classes.push(b); }
+    const { results: adj } = await env.DB.prepare(`SELECT * FROM package_adjust WHERE package_id IN (${q}) ORDER BY id`).bind(...ids).all();
+    for (const a of adj || []) { const o = out[a.package_id]; o.adjust += a.delta; o.adjusts.push(a); }
+  }
+  for (const p of pkgs) { const o = out[p.id]; o.used = o.past + o.adjust; o.left = p.total - o.used - o.future; }
+  return out;
+}
+
+// 某一堂課在方案裡是第幾堂、之後還剩幾堂
+function pkgInfo(p, st, bookingId) {
+  const i = st.classes.findIndex((c) => c.id === bookingId);
+  return { plan: p.plan, n: Math.max(0, st.adjust) + (i < 0 ? st.classes.length : i) + 1, left: st.left, expires: p.expires_on,
+    due2: p.installments === 2 && !p.paid2_at ? secondPart(p) : 0 };
+}
+function pkgNote(k) {
+  if (!k) return "";
+  let t = `【方案】這堂課是「${k.plan}」的第 ${k.n} 堂，之後還剩 ${k.left} 堂（${ymd(k.expires)} 到期）。`;
+  if (k.due2 && k.n >= SECOND_DUE_AT) t += `\n第二期款項 ${money(k.due2)} 請在這堂課前付清，可以到官方 LINE（${LINE_URL}）取得付款資訊。`;
+  return t + "\n\n";
+}
+
+// 預約成功後：學員有適用、還有剩堂數的方案，就把這堂算進去（先用快到期的）
+async function linkPackage(env, bookingId, email, service, startsAt) {
+  const day = startsAt.slice(0, 10);
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM packages WHERE status = 'active' AND lower(email) = lower(?) AND service = ? AND starts_on <= ? AND expires_on >= ? ORDER BY expires_on, id"
+  ).bind(email, service, day, day).all();
+  if (!results || !results.length) return null;
+  const stats = await packageStats(env, results);
+  const p = results.find((x) => stats[x.id].left > 0);
+  if (!p) return null;
+  await env.DB.prepare("UPDATE bookings SET package_id = ?, paid_at = COALESCE(paid_at, ?) WHERE id = ?").bind(p.id, new Date().toISOString(), bookingId).run();
+  const st = (await packageStats(env, [p]))[p.id];
+  return pkgInfo(p, st, bookingId);
+}
+
+// 管理首頁的待辦：第二期快到期、剩一堂、方案快到期
+async function packageTodos(env) {
+  const { results: pk } = await env.DB.prepare("SELECT * FROM packages WHERE status = 'active' ORDER BY expires_on").all();
+  if (!pk || !pk.length) return [];
+  const st = await packageStats(env, pk);
+  const today = twNow().slice(0, 10);
+  const limit = new Date(Date.parse(today) + EXPIRY_NOTICE_DAYS * 86400000).toISOString().slice(0, 10);
+  const out = [];
+  for (const p of pk) {
+    const o = st[p.id];
+    const link = `/admin/students#p${p.id}`;
+    if (p.installments === 2 && !p.paid2_at && o.used + o.future >= SECOND_DUE_AT - 1) {
+      const fourth = o.classes[SECOND_DUE_AT - 1 - Math.max(0, o.adjust)];
+      out.push([link, `${p.name} 的第二期 ${money(secondPart(p))} 還沒付`, fourth ? `第 ${SECOND_DUE_AT} 堂是 ${zhWhen(fourth.starts_at, fourth.minutes)}` : `下一堂就是第 ${SECOND_DUE_AT} 堂`]);
+    }
+    if (o.left <= 0 && !o.future) out.push([link, `${p.name} 的「${p.plan}」用完了`, "可以問問看要不要續約，或按「結束方案」"]);
+    else if (o.left === 1) out.push([link, `${p.name} 的「${p.plan}」只剩 1 堂`, "可以提醒學員續約"]);
+    if (o.left > 0 && p.expires_on <= limit) out.push([link, `${p.name} 的方案 ${ymd(p.expires_on)} 到期，還剩 ${o.left} 堂`, "提醒學員預約，或依條款延展"]);
+  }
+  return out;
+}
+
+// 每天晚上 8 點：方案快到期、還有剩堂數的學員，寄一次提醒信
+async function packageNotices(env, ctx) {
+  if (!env.DB || !mailOn(env)) return;
+  await init(env);
+  const today = twNow().slice(0, 10);
+  const limit = new Date(Date.parse(today) + EXPIRY_NOTICE_DAYS * 86400000).toISOString().slice(0, 10);
+  const { results: pk } = await env.DB.prepare(
+    "SELECT * FROM packages WHERE status = 'active' AND expiry_notified_at IS NULL AND expires_on >= ? AND expires_on <= ?").bind(today, limit).all();
+  if (!pk || !pk.length) return;
+  const st = await packageStats(env, pk);
+  for (const p of pk) {
+    const o = st[p.id];
+    if (o.left <= 0) continue;
+    await env.DB.prepare("UPDATE packages SET expiry_notified_at = ? WHERE id = ?").bind(new Date().toISOString(), p.id).run();
+    sendMail(env, ctx, {
+      to: p.email,
+      subject: `方案即將到期：${p.plan}（${ymd(p.expires_on)}）`,
+      body: `${p.name} 您好，\n\n提醒您，「${p.plan}」將在 ${ymd(p.expires_on)} 到期，目前還有 ${o.left} 堂還沒預約。\n\n可以到 ${SITE_ORIGIN}/booking/ 選時段；到期後沒有上完的堂數會失效。如果因為受傷、懷孕等狀況沒辦法上課，請在到期前跟我說，我們一起看看怎麼安排。${SIGN}`,
+      teacherSubject: `方案到期提醒已寄出：${p.name}（${ymd(p.expires_on)}，剩 ${o.left} 堂）`,
+      teacherBody: `已寄信提醒 ${p.name}（${p.email}）：「${p.plan}」${ymd(p.expires_on)} 到期，還剩 ${o.left} 堂沒預約。\n\n學員方案：${SITE_ORIGIN}/admin/students`,
+    });
+  }
+}
+
+async function studentAdminPage(env) {
+  await init(env);
+  const { results: pk } = await env.DB.prepare("SELECT * FROM packages ORDER BY status, expires_on, id").all();
+  const st = await packageStats(env, pk || []);
+  const today = twNow().slice(0, 10);
+  const soon = new Date(Date.parse(today) + EXPIRY_NOTICE_DAYS * 86400000).toISOString().slice(0, 10);
+  const card = (p) => {
+    const o = st[p.id];
+    const pct = (n) => Math.max(0, Math.min(100, (n / p.total) * 100)).toFixed(1);
+    const pay = p.installments === 2
+      ? [[1, "第一期", firstPart(p), p.paid1_at], [2, "第二期", secondPart(p), p.paid2_at]]
+      : [[1, "一次付清", p.price, p.paid1_at]];
+    const payHtml = pay.map(([w, label, amt, at]) => at
+      ? `<span class="ok">✓ ${label} ${money(amt)} 已付 <button class="link" data-a="pkg-pay" data-w="${w}" data-on="0" data-id="${p.id}">取消標記</button></span>`
+      : `<span class="due">${label} ${money(amt)} 未付${w === 2 ? `（第 ${SECOND_DUE_AT} 堂前）` : ""} <button class="go" data-a="pkg-pay" data-w="${w}" data-on="1" data-id="${p.id}">標記已付</button></span>`).join("");
+    const now = twNow();
+    const rows = [
+      ...o.classes.map((c) => ({ at: c.starts_at, html: `${c.starts_at <= now ? "✓" : "📅"} ${esc(zhWhen(c.starts_at, c.minutes))}${c.starts_at <= now ? "" : "（已預約）"}` })),
+      ...o.adjusts.map((a) => ({ at: "", html: `${a.delta > 0 ? "➖ 扣一堂" : "➕ 補回一堂"}${a.note ? "：" + esc(a.note) : ""}<span class="x">（${esc(a.created_at.slice(0, 10).replace(/-/g, "/"))}）</span>` })),
+    ];
+    const warn = [];
+    if (p.status === "active") {
+      if (o.left > 0 && p.expires_on < today) warn.push("已經過了到期日");
+      else if (o.left > 0 && p.expires_on <= soon) warn.push(`${ymd(p.expires_on)} 到期，還剩 ${o.left} 堂`);
+      if (o.left === 1) warn.push("只剩 1 堂");
+      if (o.left <= 0 && !o.future) warn.push("堂數用完了");
+    }
+    return `<article id="p${p.id}" class="${p.status === "active" ? "" : "closed"}">
+<div class="top"><div><b>${esc(p.name)}</b>　<a class="x" href="mailto:${esc(p.email)}">${esc(p.email)}</a></div><span class="tag">${esc(p.plan)}</span></div>
+<div class="bar" title="已上 ${o.used}・已預約 ${o.future}・剩 ${o.left}"><span class="u" style="width:${pct(o.used)}%"></span><span class="f" style="width:${pct(o.future)}%"></span></div>
+<p class="cnt">已上 ${o.used} 堂・已預約 ${o.future} 堂・<b>剩 ${o.left} 堂</b>　｜　${ymd(p.starts_on)} – ${ymd(p.expires_on)}</p>
+${warn.length ? `<p class="warn">⚠️ ${warn.join("・")}</p>` : ""}
+<div class="pay">${payHtml}</div>
+${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
+${rows.length ? `<ul class="cls">${rows.map((r) => `<li>${r.html}</li>`).join("")}</ul>` : '<p class="cnt">還沒有預約紀錄。學員用這個 Email 預約時會自動算進來。</p>'}
+<div class="btns">${p.status === "active"
+      ? `<button data-a="pkg-use" data-id="${p.id}">扣一堂</button><button data-a="pkg-return" data-id="${p.id}">補回一堂</button><button data-a="pkg-extend" data-id="${p.id}" data-d="${p.expires_on}">延展到期日</button><button data-a="pkg-close" data-id="${p.id}">結束方案</button>`
+      : `<button data-a="pkg-open" data-id="${p.id}">重新啟用</button>`}<button class="del" data-a="pkg-delete" data-id="${p.id}">刪除</button></div>
+</article>`;
+  };
+  const active = (pk || []).filter((p) => p.status === "active");
+  const closed = (pk || []).filter((p) => p.status !== "active");
+  const planOpts = Object.entries(PLANS).map(([n, c]) => `<option value="${esc(n)}" data-total="${c.total}" data-price="${c.price}" data-months="${c.months}">${esc(n)}（${c.total} 堂 ${money(c.price)}，${c.months} 個月內）</option>`).join("");
+  const html = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>學員方案</title>
+<style>body{margin:0;background:#FAF4F1;color:#554F49;font:16px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}main{max-width:680px;margin:0 auto;padding:24px 16px 60px}${NAV_CSS}h1{font-size:22px;margin:0 0 4px}.hint{color:#736861;font-size:14px;margin:0 0 20px}
+details.add{background:#fff;border:1px solid #EBD7D9;border-radius:16px;margin:0 0 24px}details.add summary{cursor:pointer;font-weight:500;padding:14px 18px;color:#A25D69}form.add .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 18px 16px}form.add label{display:grid;gap:4px;font-size:14px;color:#736861}form.add .full{grid-column:1/-1}form.add .chk{display:flex;align-items:center;gap:8px}
+input,select,textarea{font:inherit;color:#554F49;background:#fff;border:1px solid #EBD7D9;border-radius:10px;padding:7px 10px;min-width:0}
+h2.sec{font-size:16px;margin:26px 0 8px;color:#A25D69}
+article{background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:14px 18px;margin-bottom:12px;scroll-margin-top:16px}article.closed{opacity:.7}article:target{border-color:#A25D69;box-shadow:0 0 0 2px #F8E5E9}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.tag{font-size:13px;color:#2F6F5E}.x{font-size:13px;color:#736861}a{color:#A25D69}
+.bar{display:flex;height:10px;border-radius:999px;background:#F3E6E7;overflow:hidden;margin:10px 0 4px}.bar .u{background:#A25D69}.bar .f{background:#EBCAD0}
+.cnt{margin:2px 0;font-size:14px;color:#736861}.cnt b{color:#A25D69;font-weight:500}.warn{margin:6px 0 0;font-size:14px;color:#9B4022;background:#FCEBDD;border-radius:10px;padding:4px 12px}
+.pay{display:flex;flex-direction:column;gap:4px;font-size:14px;margin-top:8px}.pay .ok{color:#2F6F5E}.pay .due{color:#A25D69}.note{font-size:14px;color:#736861;white-space:pre-wrap;margin:6px 0 0}
+ul.cls{list-style:none;margin:8px 0 0;padding:0;font-size:14px}ul.cls li{padding:4px 0;border-top:1px dashed #EBD7D9}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}button{font:inherit;font-size:14px;padding:5px 14px;border-radius:999px;border:1px solid #A25D69;background:#fff;color:#A25D69;cursor:pointer;white-space:nowrap}button.go{background:#A25D69;color:#fff}button.del{border-color:#C9B8B0;color:#736861}.pay button{font-size:13px;padding:1px 10px}button.link{border:0;background:none;color:#736861;text-decoration:underline;padding:0}
+details.old{margin-top:24px}details.old summary{cursor:pointer;color:#736861;font-size:15px}.empty{color:#736861;font-size:15px}
+@media (max-width:520px){form.add .g{grid-template-columns:1fr}}</style></head>
+<body><main>${ADMIN_NAV("st")}<h1>學員方案（堂數卡）</h1>
+<p class="hint">學員買了包堂方案後，在這裡登記。之後學員用同一個 Email 預約「${esc(Object.values(PLANS)[0].service)}」，就會自動算進方案；學員在時限前自己取消，堂數會自動退回。30 小時內臨時取消要扣堂的話，請按「扣一堂」。</p>
+<details class="add"${active.length ? "" : " open"}><summary>＋ 登記新方案</summary><form id="add"><div class="g">
+<label>學員姓名<input name="name" maxlength="30" required></label>
+<label>學員 Email<span class="x">（要跟學員登入預約用的一樣）</span><input name="email" type="email" maxlength="100" required></label>
+<label class="full">方案<select name="plan">${planOpts}</select></label>
+<label>總堂數<input name="total" type="number" min="1" max="50" required></label>
+<label>總金額<input name="price" type="number" min="0" max="200000" step="1" required></label>
+<label>付款日（開始日）<input name="starts_on" type="date" value="${today}" required></label>
+<label>到期日<input name="expires_on" type="date" required></label>
+<label class="full">付款方式<select name="installments"><option value="1">一次付清</option><option value="2">分兩期（第二期在第 ${SECOND_DUE_AT} 堂前付清）</option></select></label>
+<label class="full chk"><input type="checkbox" name="paid1" checked><span id="paid1-label">已收到款項</span></label>
+<label class="full">備註（只有你看得到）<textarea name="note" rows="2" maxlength="300"></textarea></label>
+<div class="full"><button class="go" type="submit">登記方案</button></div></div></form></details>
+<h2 class="sec">使用中（${active.length}）</h2>
+${active.length ? active.map(card).join("") : '<p class="empty">目前沒有使用中的方案。</p>'}
+${closed.length ? `<details class="old"><summary>已結束的方案（${closed.length}）</summary>${closed.map(card).join("")}</details>` : ""}
+</main>
+<script>
+const f=document.getElementById("add");
+const addM=(d,m)=>{const [y,mo,da]=d.split("-").map(Number);const last=new Date(Date.UTC(y,mo-1+m+1,0)).getUTCDate();return new Date(Date.UTC(y,mo-1+m,Math.min(da,last))).toISOString().slice(0,10)};
+const sync=(all)=>{const o=f.plan.selectedOptions[0];if(all){f.total.value=o.dataset.total;f.price.value=o.dataset.price}if(f.starts_on.value)f.expires_on.value=addM(f.starts_on.value,Number(o.dataset.months))};
+f.plan.addEventListener("change",()=>sync(true));f.starts_on.addEventListener("change",()=>sync(false));sync(true);
+f.installments.addEventListener("change",()=>{document.getElementById("paid1-label").textContent=f.installments.value==="2"?"已收到第一期":"已收到款項"});
+async function send(body){const r=await fetch("/admin/students/action",{method:"POST",headers:{"content-type":"application/json","x-requested-with":"admin"},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch{}if(r.ok&&j.ok){if(j.msg)alert(j.msg);location.reload()}else alert(j.error||"失敗了，請再試一次");}
+f.addEventListener("submit",async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;
+await send({action:"pkg-add",name:f.name.value,email:f.email.value,plan:f.plan.value,total:Number(f.total.value),price:Number(f.price.value),starts_on:f.starts_on.value,expires_on:f.expires_on.value,installments:Number(f.installments.value),paid1:f.paid1.checked,note:f.note.value});b.disabled=false});
+document.addEventListener("click",async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const a=b.dataset.a,id=Number(b.dataset.id);const body={action:a,id};
+if(a==="pkg-use"||a==="pkg-return"){const n=prompt(a==="pkg-use"?"扣一堂的原因（例如：12/5 臨時取消）":"補回一堂的原因","");if(n===null)return;body.note=n}
+if(a==="pkg-extend"){const d=prompt("新的到期日（例如 2027-03-31）",b.dataset.d);if(!d)return;body.expires_on=d.trim().replace(/\\//g,"-")}
+if(a==="pkg-pay"){body.which=Number(b.dataset.w);body.on=b.dataset.on==="1"}
+if(a==="pkg-close"&&!confirm("結束這個方案嗎？之後學員預約不會再算進這個方案（隨時可以重新啟用）。"))return;
+if(a==="pkg-delete"&&!confirm("確定要刪除這個方案嗎？方案紀錄會刪掉，已經預約的課會保留，但不再算進方案。登記錯誤時才需要刪除。"))return;
+b.disabled=true;await send(body);b.disabled=false});
+</script></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
+
+async function studentAdminAction(req, env, url) {
+  if (req.headers.get("x-requested-with") !== "admin") return json({ ok: false }, 403);
+  const origin = req.headers.get("origin");
+  if (origin && new URL(origin).host !== url.host) return json({ ok: false }, 403);
+  let d; try { d = await req.json(); } catch { return json({ ok: false }, 400); }
+  await init(env);
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const now = new Date().toISOString();
+  if (d.action === "pkg-add") {
+    const name = String(d.name || "").trim().slice(0, 30);
+    const email = String(d.email || "").trim().toLowerCase().slice(0, 100);
+    const plan = PLANS[d.plan];
+    const total = Number(d.total), price = Number(d.price), inst = Number(d.installments) === 2 ? 2 : 1;
+    if (!name) return json({ ok: false, error: "請填寫學員姓名" }, 400);
+    if (!EMAIL_RE.test(email)) return json({ ok: false, error: "Email 格式不正確" }, 400);
+    if (!plan) return json({ ok: false, error: "方案不正確" }, 400);
+    if (!Number.isInteger(total) || total < 1 || total > 50) return json({ ok: false, error: "總堂數請填 1–50" }, 400);
+    if (!Number.isInteger(price) || price < 0 || price > 200000) return json({ ok: false, error: "總金額不正確" }, 400);
+    if (!DATE.test(d.starts_on || "") || !DATE.test(d.expires_on || "") || d.expires_on < d.starts_on) return json({ ok: false, error: "請確認付款日和到期日" }, 400);
+    const r = await env.DB.prepare(
+      `INSERT INTO packages (email, name, plan, service, total, price, installments, paid1_at, starts_on, expires_on, note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+    ).bind(email, name, String(d.plan), plan.service, total, price, inst, d.paid1 ? now : null, d.starts_on, d.expires_on, String(d.note || "").trim().slice(0, 300), now).run();
+    const pkgId = r.meta && r.meta.last_row_id;
+    // 學員在登記之前就已經預約的課（付款日以後、還沒算進其他方案的），一起算進來
+    const { results: old } = await env.DB.prepare(
+      `SELECT b.id FROM bookings b JOIN slots s ON s.id = b.slot_id
+       WHERE b.status = 'booked' AND b.package_id IS NULL AND lower(b.email) = ? AND s.service = ? AND s.starts_at >= ? AND substr(s.starts_at, 1, 10) <= ?
+       ORDER BY s.starts_at LIMIT ?`
+    ).bind(email, plan.service, d.starts_on + " 00:00", d.expires_on, total).all();
+    if (pkgId && old && old.length) await env.DB.batch(old.map((b) => env.DB.prepare("UPDATE bookings SET package_id = ?, paid_at = COALESCE(paid_at, ?) WHERE id = ?").bind(pkgId, now, b.id)));
+    return json({ ok: true, msg: old && old.length ? `已登記。${name} 已經預約的 ${old.length} 堂課也一起算進方案了。` : "" });
+  }
+  const id = Number(d.id);
+  if (!Number.isInteger(id)) return json({ ok: false }, 400);
+  const p = await env.DB.prepare("SELECT * FROM packages WHERE id = ?").bind(id).first();
+  if (!p) return json({ ok: false, error: "找不到這個方案，請重新整理頁面。" }, 404);
+  if (d.action === "pkg-use" || d.action === "pkg-return") {
+    await env.DB.prepare("INSERT INTO package_adjust (package_id, delta, note, created_at) VALUES (?, ?, ?, ?)")
+      .bind(id, d.action === "pkg-use" ? 1 : -1, String(d.note || "").trim().slice(0, 100), now).run();
+  } else if (d.action === "pkg-pay") {
+    const col = Number(d.which) === 2 ? "paid2_at" : "paid1_at";
+    await env.DB.prepare(`UPDATE packages SET ${col} = ? WHERE id = ?`).bind(d.on ? now : null, id).run();
+  } else if (d.action === "pkg-extend") {
+    if (!DATE.test(d.expires_on || "") || d.expires_on < p.starts_on) return json({ ok: false, error: "日期格式請寫成 2027-03-31，而且要在付款日之後" }, 400);
+    await env.DB.prepare("UPDATE packages SET expires_on = ?, expiry_notified_at = NULL WHERE id = ?").bind(d.expires_on, id).run();
+  } else if (d.action === "pkg-close" || d.action === "pkg-open") {
+    await env.DB.prepare("UPDATE packages SET status = ? WHERE id = ?").bind(d.action === "pkg-close" ? "closed" : "active", id).run();
+  } else if (d.action === "pkg-delete") {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE bookings SET package_id = NULL WHERE package_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM package_adjust WHERE package_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM packages WHERE id = ?").bind(id),
+    ]);
+  } else return json({ ok: false }, 400);
+  return json({ ok: true });
 }
 
 // ---------------- 學員帳號（Google 登入／Email 登入連結）----------------
@@ -826,9 +1128,12 @@ async function myBookings(env, user) {
      WHERE b.user_id = ? AND b.status = 'booked' AND s.starts_at > ? ORDER BY s.starts_at LIMIT 50`
   ).bind(user.id, twNow()).all();
   const cut = twNow(CANCEL_BEFORE_HOURS);
+  const { results: pk } = await env.DB.prepare("SELECT * FROM packages WHERE lower(email) = lower(?) AND status = 'active' ORDER BY expires_on").bind(user.email).all();
+  const st = await packageStats(env, pk || []);
   return json({ ok: true, items: (results || []).map((b) => ({
     id: b.id, service: b.service, when: zhWhen(b.starts_at, b.minutes), room: b.room || "", seats: b.seats || 1, canCancel: b.starts_at > cut,
-  })) }, 200, { "cache-control": "no-store" });
+  })), packages: (pk || []).map((p) => ({ plan: p.plan, used: st[p.id].used, future: st[p.id].future, left: st[p.id].left, expires: ymd(p.expires_on),
+    due: secondDueText(p) })) }, 200, { "cache-control": "no-store" });
 }
 
 async function myCancel(req, env, ctx, url, user) {
@@ -909,9 +1214,12 @@ async function book(req, env, ctx, url, user) {
   await env.DB.prepare("UPDATE users SET name = ?, phone = ? WHERE id = ?").bind(name, contact, user.id).run();
   const s = await env.DB.prepare(`SELECT s.service, s.starts_at, s.minutes, ${ROOM_COLS} FROM slots s ${ROOM_JOIN} WHERE s.id = ?`).bind(slotId).first();
   const when = zhWhen(s.starts_at, s.minutes);
-  const deposit = Boolean(await depositSince(env)) && !isOnline(s.service);
-  notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit });
-  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: prepFor(s.service), deposit: isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
+  const bookingId = (r.meta && r.meta.last_row_id) || ((await env.DB.prepare("SELECT id FROM bookings WHERE token = ?").bind(token).first()) || {}).id;
+  const pkg = bookingId ? await linkPackage(env, bookingId, email, s.service, s.starts_at) : null; // 有方案的話，這堂算進方案堂數
+  const deposit = Boolean(await depositSince(env)) && !isOnline(s.service) && !pkg;
+  notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit, pkg });
+  return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: prepFor(s.service), pkg: pkgNote(pkg).trim(),
+    deposit: pkg ? "" : isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
     room: s.room_name || "", roomAddress: s.room_address || "", roomUrl: s.room_url || "" });
 }
 
@@ -957,12 +1265,13 @@ async function bookingAdminPage(env, url) {
   const bySlot = {};
   if (ids.length) {
     const { results: bs } = await env.DB.prepare(
-      `SELECT id, slot_id, name, email, contact, note, status, created_at, seats, partners, paid_at FROM bookings WHERE slot_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`
+      `SELECT id, slot_id, name, email, contact, note, status, created_at, seats, partners, paid_at, package_id FROM bookings WHERE slot_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`
     ).bind(...ids).all();
     for (const b of bs || []) (bySlot[b.slot_id] ||= []).push(b);
   }
   const since = await depositSince(env);
   const payInfo = (b, online) => {
+    if (b.package_id && b.status === "booked") return `<div class="pay paid">📦 用方案堂數 <a href="/admin/students#p${b.package_id}">看方案</a></div>`;
     if (online) { // 線上課程：付全額，不會自動取消，只讓老師標記有沒有收到款
       if (b.status !== "booked") return "";
       if (b.paid_at) return `<div class="pay paid">💰 已付款 <button class="link" data-a="unpaid" data-id="${b.id}">取消標記</button></div>`;
@@ -1142,7 +1451,7 @@ async function bookingAdminAction(req, env, ctx, url) {
 
 export default {
   async scheduled(event, env, ctx) {
-    if (event.cron === "0 12 * * *") ctx.waitUntil(sendReminders(env, ctx)); // 每天晚上 8 點
+    if (event.cron === "0 12 * * *") { ctx.waitUntil(sendReminders(env, ctx)); ctx.waitUntil(packageNotices(env, ctx)); } // 每天晚上 8 點
     else ctx.waitUntil(cancelUnpaid(env, ctx)); // 每小時檢查訂金
   },
   async fetch(req, env, ctx) {
@@ -1192,6 +1501,13 @@ export default {
         if (!env.DB) return new Response("資料庫還沒有連上。", { status: 503 });
         if (p === "/admin/comments/action") return req.method === "POST" ? await commentAdminAction(req, env, url) : json({ ok: false }, 405);
         return await commentAdminPage(env, url);
+      }
+      if (p === "/admin/students" || p === "/admin/students/" || p === "/admin/students/action") {
+        const a = await adminGate(req, env);
+        if (a !== true) return a;
+        if (!env.DB) return new Response("資料庫還沒有連上。", { status: 503 });
+        if (p === "/admin/students/action") return req.method === "POST" ? await studentAdminAction(req, env, url) : json({ ok: false }, 405);
+        return await studentAdminPage(env);
       }
       if (p === "/admin/booking" || p === "/admin/booking/" || p === "/admin/booking/action") {
         const a = await adminGate(req, env);
