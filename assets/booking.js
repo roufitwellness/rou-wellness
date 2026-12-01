@@ -277,6 +277,7 @@
         if(d.prep)place.appendChild(el('p',null,d.prep));
         if(d.pkg)place.appendChild(el('p','bk-deposit',d.pkg.replace(/^【方案】/,'')));
         if(d.deposit){var dp=el('p','bk-deposit');dp.appendChild(el('b',null,d.payLabel||'訂金：'));dp.appendChild(document.createTextNode(d.deposit+' '));var la=el('a',null,'打開官方 LINE');la.href=d.lineUrl;la.target='_blank';la.rel='noopener';dp.appendChild(la);place.appendChild(dp)}
+        if(d.calGoogle){var cal=el('p','bk-cal');cal.appendChild(el('b',null,'加入行事曆：'));var g=el('a',null,'Google 日曆');g.href=d.calGoogle;g.target='_blank';g.rel='noopener';cal.appendChild(g);cal.appendChild(document.createTextNode('　'));var ic=el('a',null,'iPhone／Outlook');ic.href=d.calIcs;cal.appendChild(ic);place.appendChild(cal)}
         $('bk-done-mail').textContent=d.mail?'確認信已寄到 '+d.email+'。沒收到的話請看一下垃圾郵件匣。':'';
         $('bk-main').hidden=true;$('bk-done').hidden=false;window.scrollTo(0,0);return;
       }

@@ -648,6 +648,7 @@ async function cancelUnpaid(env, ctx) {
       .bind(new Date().toISOString(), b.id).run();
     if (r.meta && r.meta.changes === 1 && mailOn(env))
       notify(env, ctx, "unpaid", SITE_ORIGIN, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) });
+    if (r.meta && r.meta.changes === 1) calSync(env, ctx, "delete", b);
   }
 }
 
@@ -656,7 +657,7 @@ function mailBooked(origin, b) {
   return {
     to: b.email,
     subject: `預約完成：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.pkg ? `\n${pkgNote(b.pkg)}` : isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
+    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.pkg ? `\n${pkgNote(b.pkg)}` : isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n加入行事曆：\nGoogle 日曆：${googleCalLink(b)}\niPhone／Outlook：${icsLink(origin, b.token)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
     teacherSubject: `新預約：${b.when} ${b.service}（${b.name}）`,
     teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n${b.pkg ? `方案：${b.pkg.plan} 第 ${b.pkg.n} 堂，之後剩 ${b.pkg.left} 堂${b.pkg.due2 ? `（第二期 ${money(b.pkg.due2)} 還沒付）` : ""}\n` : ""}姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
   };
@@ -1012,6 +1013,68 @@ async function studentRecordAction(req, env, ctx, url) {
     return json({ ok: true });
   }
   return json({ ok: false }, 400);
+}
+
+// ---------------- 行事曆 ----------------
+// 1. 老師的日曆：每次預約或取消，請寄信用的 Apps Script（品牌 Gmail）順便在日曆建立或刪除活動。
+//    舊版 Apps Script 不認得 calendar 欄位，會直接忽略，所以還沒更新也不會出錯。
+// 2. 學員的日曆：確認信和預約完成頁附「加入 Google 日曆」連結和 .ics 檔（iPhone、Outlook 用）。
+const twToDate = (startsAt) => new Date(Date.parse(startsAt.replace(" ", "T") + ":00+08:00"));
+const icsStamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const placeText = (b) => (isOnline(b.service) ? "線上視訊課程" : [b.room_name, b.room_address].filter(Boolean).join(" "));
+
+function calSync(env, ctx, action, b) {
+  if (!env.MAIL_URL || !env.MAIL_SECRET || !b || !b.id) return;
+  const start = twToDate(b.starts_at), end = new Date(start.getTime() + (b.minutes || 60) * 60000);
+  const partners = b.partners || [];
+  const ev = { action, id: String(b.id), start: start.toISOString(), end: end.toISOString() };
+  if (action === "create") {
+    ev.title = `${b.name}${partners.length ? "＋" + partners.map((x) => x.name).join("、") : ""}｜${b.service}`;
+    ev.location = placeText(b);
+    ev.description = [
+      `學員：${b.name}（${b.email}）`, b.contact ? `電話／LINE：${b.contact}` : "",
+      partners.length ? `同行朋友：${partnerText(partners)}` : "",
+      b.pkg ? `方案：${b.pkg.plan} 第 ${b.pkg.n} 堂，之後剩 ${b.pkg.left} 堂` : "",
+      b.note ? `學員備註：${b.note}` : "",
+      `學員頁：${SITE_ORIGIN}/admin/students/one?email=${encodeURIComponent(String(b.email || "").toLowerCase())}`,
+    ].filter(Boolean).join("\n");
+  }
+  const job = fetch(env.MAIL_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: env.MAIL_SECRET, calendar: ev }) }).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+}
+
+// 學員用的「加入 Google 日曆」連結
+function googleCalLink(b) {
+  const start = twToDate(b.starts_at), end = new Date(start.getTime() + (b.minutes || 60) * 60000);
+  const q = new URLSearchParams({
+    action: "TEMPLATE", text: `${b.service}｜Rou Wellness`, dates: `${icsStamp(start)}/${icsStamp(end)}`,
+    details: `${prepFor(b.service)}\n\n取消或改期請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前，到 ${SITE_ORIGIN}/booking/ 的「我的預約」操作。`,
+    location: placeText(b),
+  });
+  return "https://calendar.google.com/calendar/render?" + q.toString();
+}
+const icsLink = (origin, token) => `${origin}/api/booking/ics?t=${encodeURIComponent(token)}`;
+
+// .ics 檔：用預約的取消代碼找到預約（只有收到確認信的人有這個代碼）
+async function bookingIcs(env, url) {
+  const t = url.searchParams.get("t") || "";
+  if (!t || t.length < 20 || t.length > 40) return new Response("Not found", { status: 404 });
+  await init(env);
+  const b = await env.DB.prepare(
+    `SELECT b.id, b.status, s.service, s.starts_at, s.minutes, ${ROOM_COLS} FROM bookings b JOIN slots s ON s.id = b.slot_id ${ROOM_JOIN} WHERE b.token = ?`
+  ).bind(t).first();
+  if (!b || b.status !== "booked") return new Response("這筆預約已經取消或找不到了。", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const start = twToDate(b.starts_at), end = new Date(start.getTime() + (b.minutes || 60) * 60000);
+  const escIcs = (v) => String(v || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rou Wellness//Booking//ZH", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT", `UID:booking-${b.id}@rou-wellness`, `DTSTAMP:${icsStamp(new Date())}`, `DTSTART:${icsStamp(start)}`, `DTEND:${icsStamp(end)}`,
+    `SUMMARY:${escIcs(b.service + "｜Rou Wellness")}`, `LOCATION:${escIcs(placeText(b))}`,
+    `DESCRIPTION:${escIcs(prepFor(b.service) + "\n\n取消或改期請到 " + SITE_ORIGIN + "/booking/ 的「我的預約」。")}`,
+    "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", `DESCRIPTION:${escIcs(b.service)}`, "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR",
+  ];
+  return new Response(lines.join("\r\n") + "\r\n", { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="rou-wellness.ics"', "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 
 // ---------------- 回家練習單 ----------------
@@ -1646,7 +1709,9 @@ async function book(req, env, ctx, url, user) {
   const pkg = bookingId ? await linkPackage(env, bookingId, email, s.service, s.starts_at) : null; // 有方案的話，這堂算進方案堂數
   const deposit = Boolean(await depositSince(env)) && !isOnline(s.service) && !pkg;
   notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit, pkg });
+  calSync(env, ctx, "create", { ...s, id: bookingId, name, email, contact, note, partners, pkg }); // 老師的日曆
   return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: prepFor(s.service), pkg: pkgNote(pkg).trim(),
+    calGoogle: googleCalLink(s), calIcs: icsLink(url.origin, token),
     deposit: pkg ? "" : isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
     room: s.room_name || "", roomAddress: s.room_address || "", roomUrl: s.room_url || "" });
 }
@@ -1679,6 +1744,7 @@ async function doCancel(env, ctx, url, b) {
   const r = await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked'").bind(new Date().toISOString(), b.id).run();
   if (r.meta && r.meta.changes === 1) {
     notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, false);
+    calSync(env, ctx, "delete", b);
     if (b.slot_id) await promoteWaitlist(env, ctx, b.slot_id, url.origin); // 空出來的位子通知候補
   }
   return json({ ok: true });
@@ -1873,7 +1939,7 @@ async function bookingAdminAction(req, env, ctx, url) {
   else if (d.action === "open") { await env.DB.prepare("UPDATE slots SET status = 'open' WHERE id = ?").bind(id).run(); await promoteWaitlist(env, ctx, id, url.origin); }
   else if (d.action === "delete") {
     const { results: bs } = await env.DB.prepare(
-      "SELECT b.name, b.email, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.slot_id = ? AND b.status = 'booked'"
+      "SELECT b.id, b.name, b.email, b.seats, b.partners, s.service, s.starts_at, s.minutes FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.slot_id = ? AND b.status = 'booked'"
     ).bind(id).all();
     await env.DB.batch([
     env.DB.prepare("DELETE FROM bookings WHERE slot_id = ?").bind(id),
@@ -1881,6 +1947,7 @@ async function bookingAdminAction(req, env, ctx, url) {
       env.DB.prepare("DELETE FROM slots WHERE id = ?").bind(id),
     ]);
     for (const b of bs || []) if (b.starts_at > twNow()) notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, true);
+    for (const b of bs || []) calSync(env, ctx, "delete", b);
   }
   else if (d.action === "cancel-booking") {
     const b = await env.DB.prepare(
@@ -1888,7 +1955,7 @@ async function bookingAdminAction(req, env, ctx, url) {
     ).bind(id).first();
     const r = await env.DB.prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'booked'").bind(new Date().toISOString(), id).run();
     if (b && r.meta && r.meta.changes === 1 && b.starts_at > twNow()) notify(env, ctx, "cancelled", url.origin, { ...b, partners: parsePartners(b.partners), when: zhWhen(b.starts_at, b.minutes) }, true);
-    if (b && r.meta && r.meta.changes === 1) await promoteWaitlist(env, ctx, b.slot_id, url.origin);
+    if (b && r.meta && r.meta.changes === 1) { calSync(env, ctx, "delete", { ...b, id }); await promoteWaitlist(env, ctx, b.slot_id, url.origin); }
   }
   else return json({ ok: false }, 400);
   return json({ ok: true });
@@ -1927,6 +1994,7 @@ export default {
         if (p === "/api/my/cancel") return req.method === "POST" ? await myCancel(req, env, ctx, url, user) : json({ ok: false }, 405);
         return json({ ok: false }, 404);
       }
+      if (p === "/api/booking/ics") return env.DB ? await bookingIcs(env, url) : new Response("Not found", { status: 404 });
       if (p === "/api/booking/cancel") {
         if (!env.DB) return json({ ok: false, error: "線上預約還沒有開放。" }, 503);
         if (req.method === "GET") return await cancelInfo(env, url);

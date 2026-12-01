@@ -230,6 +230,7 @@ a.ser:hover{color:var(--accent);text-decoration:underline}
 .bk-box .bk-agree input{width:20px;height:20px;padding:0;margin:4px 0 0;flex-shrink:0;accent-color:var(--accent)}
 .bk-form .bk-agree span{font-size:15px;color:var(--ink)}
 .bk-deposit{margin-top:6px!important;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.bk-cal{margin-top:6px!important}.bk-cal a{margin-right:4px}
 
 /* 文章底下：按讚、分享、留言 */
 .engage{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:44px 0 0;padding-top:24px;border-top:1px solid var(--line)}
