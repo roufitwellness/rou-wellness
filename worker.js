@@ -1,3 +1,4 @@
+import { EXERCISES, EXERCISE_GROUPS } from "./exercises.js";
 // Cloudflare Worker：文章留言與按讚（留言直接公開，老師可隱藏）、學員回饋（先存「待審核」，Rou 確認後才公開）與學員預約（老師開時段，學員用 Google 或 Email 登入後選時段，並寄確認信）。其他網址交給靜態網站。
 const SCHEMA = `CREATE TABLE IF NOT EXISTS feedback (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -477,6 +478,7 @@ async function adminHome(env, url) {
   const upcoming = await one(`SELECT COUNT(*) AS n FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.status = 'booked' AND s.starts_at >= ? AND s.starts_at < ?`, twNow(), twNow(24 * 7));
   const unpaid = since ? await one(`SELECT COUNT(*) AS n FROM bookings b JOIN slots s ON s.id = b.slot_id WHERE b.status = 'booked' AND b.paid_at IS NULL AND b.created_at >= ? AND s.starts_at > ?${NOT_ONLINE_SQL}`, since, twNow()) : 0;
   const rooms = await one("SELECT COUNT(*) AS n FROM rooms");
+  const students = await studentSummaries(env);
   const todo = [];
   if (unpaid) todo.push(["/admin/booking", `${unpaid} 筆預約還沒付訂金`, "到預約頁標記「已付訂金」"]);
   for (const t of await packageTodos(env)) todo.push(t);
@@ -495,12 +497,13 @@ async function adminHome(env, url) {
 ul{list-style:none;padding:0;margin:0}ul li{padding:8px 0;border-top:1px solid #F3E6E7;font-size:15px;overflow-wrap:anywhere}ul li:first-child{border-top:0}.none{color:#736861}.ppl{color:#736861;font-size:14px}.due{display:inline-block;font-size:12px;line-height:1.6;padding:0 8px;border-radius:999px;background:#FCEBDD;color:#9B4022}
 .todo{display:block;text-decoration:none;color:inherit;background:#F8E5E9;border:1px solid #EBCAD0;border-radius:14px;padding:10px 16px;margin-bottom:8px}.todo b{display:block;color:#A25D69;font-weight:500}.todo span{font-size:13.5px;color:#736861}.ok{margin:0;color:#2F6F5E}
 .stat{font-size:15px;margin:0}.stat b{color:#A25D69;font-size:20px;font-weight:500;margin:0 4px}
-.links{display:flex;flex-wrap:wrap;gap:8px}.links a{padding:6px 14px;border-radius:999px;border:1px solid #EBD7D9;background:#fff;color:#A25D69;text-decoration:none;font-size:14px}.more{display:inline-block;margin-top:6px;font-size:14px;color:#A25D69}</style></head>
+.links{display:flex;flex-wrap:wrap;gap:8px}.links a{padding:6px 14px;border-radius:999px;border:1px solid #EBD7D9;background:#fff;color:#A25D69;text-decoration:none;font-size:14px}.more{display:inline-block;margin-top:6px;font-size:14px;color:#A25D69}.stl li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.stl a{color:#A25D69;text-decoration:none;font-weight:500}</style></head>
 <body><main>${ADMIN_NAV("home")}<h1>管理首頁</h1>
 <section class="card"><h2>待處理</h2>${todoHtml}</section>
 ${dayBox(today, "今天的課")}${dayBox(tomorrow, "明天的課")}
 <section class="card"><p class="stat">接下來 7 天共有<b>${upcoming}</b>筆預約</p><a class="more" href="/admin/booking">看全部時段、開新時段 →</a></section>
 ${preview ? `<section class="card"><h2>最新留言</h2><ul>${preview}</ul><a class="more" href="/admin/comments">到留言管理 →</a></section>` : ""}
+<section class="card"><h2>學員<small>${students.length} 位</small></h2>${students.length ? `<ul class="stl">${students.map((x) => `<li>${studentLink(x.email, x.name || x.email)}<span class="ppl">${x.next ? `下一堂 ${esc(shortWhen(x.next))}` : "沒有預約"}${x.left !== null ? `・方案剩 ${x.left} 堂` : ""}</span></li>`).join("")}</ul>` : '<p class="none" style="margin:0">還沒有學員。</p>'}<a class="more" href="/admin/students">看學員名單、上課紀錄 →</a></section>
 <section class="card"><h2>常用連結</h2><div class="links"><a href="/booking/" target="_blank">學員預約頁（傳給學員）</a><a href="/" target="_blank">網站首頁</a><a href="/posts/" target="_blank">全部文章</a></div></section>
 </main></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -853,8 +856,7 @@ const adminHtml = (title, body) => new Response(`<!doctype html><html lang="zh-H
   { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
 
 // 學員名單：有預約、方案或紀錄的人都列出來
-async function studentListPage(env) {
-  await init(env);
+async function studentSummaries(env) {
   const now = twNow();
   const people = new Map();
   const get = (email) => { const k = normEmail(email); if (!k) return null; if (!people.has(k)) people.set(k, { email: k, name: "", next: "", last: "", count: 0, left: null, noteAt: "" }); return people.get(k); };
@@ -872,7 +874,13 @@ async function studentListPage(env) {
   for (const x of st || []) { const p = get(x.email); if (p && x.name) p.name = x.name; }
   const { results: ns } = await env.DB.prepare("SELECT email, MAX(date) AS d FROM student_notes GROUP BY email").all();
   for (const x of ns || []) { const p = get(x.email); if (p) p.noteAt = x.d; }
-  const list = [...people.values()].sort((a, b) => (a.next || "9") < (b.next || "9") ? -1 : (a.next || "9") > (b.next || "9") ? 1 : a.name.localeCompare(b.name, "zh-Hant"));
+  return [...people.values()].sort((a, b) => (a.next || "9") < (b.next || "9") ? -1 : (a.next || "9") > (b.next || "9") ? 1 : a.name.localeCompare(b.name, "zh-Hant"));
+}
+const shortWhen = (t) => (t ? zhWhen(t, 0).replace(/–.*$/, "") : "");
+
+async function studentListPage(env) {
+  await init(env);
+  const list = await studentSummaries(env);
   const short = (t) => (t ? zhWhen(t, 0).replace(/–.*$/, "") : "");
   const rows = list.map((p) => `<a class="st" href="/admin/students/one?email=${encodeURIComponent(p.email)}" data-q="${esc((p.name + " " + p.email).toLowerCase())}">
 <b>${esc(p.name || p.email)}</b><span class="x">${esc(p.email)}</span>
@@ -908,6 +916,7 @@ async function studentDetailPage(env, url) {
   const future = (bs || []).filter((b) => b.starts_at > now);
   const classNotes = (notes || []).filter((n) => n.kind === "class");
   const assess = (notes || []).filter((n) => n.kind === "assess");
+  const homework = (notes || []).filter((n) => n.kind === "homework");
   const today = now.slice(0, 10);
   const notedDates = new Set(classNotes.map((n) => n.date));
   const suggestDate = (past.find((b) => !notedDates.has(b.starts_at.slice(0, 10))) || {}).starts_at;
@@ -937,6 +946,7 @@ ${pkHtml ? `<p class="x" style="margin:10px 0 0">方案</p><ul style="margin:2px
 <section class="card"><h2>上課紀錄<small>${classNotes.length} 筆</small></h2>
 <details class="add"${classNotes.length ? "" : " open"}><summary>＋ 新增上課紀錄</summary><form class="f note" data-kind="class"><label>日期<input type="date" name="date" value="${esc((suggestDate || now).slice(0, 10))}" max="${today}" required></label>${CLASS_FIELDS.map(([f, label, r]) => field(f, label, r)).join("")}<div><button class="go">儲存紀錄</button></div></form></details>
 ${classList || '<p class="empty">還沒有上課紀錄。</p>'}</section>
+<section class="card"><h2>回家練習<small>寄過 ${homework.length} 份</small></h2>${homeworkPicker()}${homeworkHistory(homework)}</section>
 <section class="card"><h2>體態評估<small>${assess.length} 筆</small></h2>${compare}
 <details class="add"${assess.length ? "" : ""}><summary>＋ 新增體態評估</summary><form class="f note" data-kind="assess"><label>日期<input type="date" name="date" value="${today}" required></label>${ASSESS_FIELDS.map(([f, label]) => field(f, label, 2)).join("")}<div><button class="go">儲存評估</button></div></form></details>
 ${assessList || '<p class="empty">還沒有體態評估。</p>'}</section>
@@ -952,12 +962,13 @@ document.querySelectorAll("form.note").forEach(f=>f.addEventListener("submit",as
 if(await send({action:f.dataset.id?"note-update":"note-add",id:Number(f.dataset.id)||0,kind:f.dataset.kind,date:f.date.value,data}))location.reload();else b.disabled=false}));
 document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm("確定要刪除這筆紀錄嗎？刪除後沒辦法復原。"))return;if(await send({action:"note-delete",id:Number(b.dataset.del)}))location.reload()}));
 const pf=document.getElementById("prof");pf.addEventListener("submit",async e=>{e.preventDefault();const d={action:"student-save"};pf.querySelectorAll("input,textarea").forEach(i=>d[i.name]=i.value);const b=pf.querySelector("button");b.disabled=true;if(await send(d))location.reload();else b.disabled=false});
+${HW_SCRIPT}
 document.getElementById("wipe").addEventListener("click",async()=>{if(!confirm("確定要刪除這位學員的基本資料、上課紀錄和體態評估嗎？刪除後沒辦法復原。"))return;if(await send({action:"student-delete"}))location.href="/admin/students"});
 </script>`;
   return adminHtml(`${name}｜學員`, body);
 }
 
-async function studentRecordAction(req, env, url) {
+async function studentRecordAction(req, env, ctx, url) {
   if (req.headers.get("x-requested-with") !== "admin") return json({ ok: false }, 403);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== url.host) return json({ ok: false }, 403);
@@ -968,6 +979,7 @@ async function studentRecordAction(req, env, url) {
   const now = new Date().toISOString();
   const txt = (v, n = 2000) => String(v || "").replace(/\r\n?/g, "\n").trim().slice(0, n);
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if (d.action === "homework-send") return sendHomework(env, ctx, url, email, d);
   if (d.action === "student-save") {
     const birthday = DATE.test(d.birthday || "") ? d.birthday : "";
     await env.DB.prepare(
@@ -1000,6 +1012,103 @@ async function studentRecordAction(req, env, url) {
     return json({ ok: true });
   }
   return json({ ok: false }, 400);
+}
+
+// ---------------- 回家練習單 ----------------
+// 老師在學員頁勾選動作、填次數，系統寄信給學員，信裡附一個練習單網頁（/practice/代碼，不用登入，只有拿到連結的人看得到）。
+// 動作內容在 exercises.js。
+const EX_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+const stars = (n) => "★".repeat(n) + "☆".repeat(Math.max(0, 4 - n));
+
+function homeworkPicker() {
+  const groups = EXERCISE_GROUPS.map((g) => {
+    const items = EXERCISES.filter((e) => e.group === g).map((e) => `<label class="hw-ex"><input type="checkbox" value="${esc(e.id)}"><span><b>${esc(e.name)}</b><span class="x">${esc(e.position)}・${stars(e.level)}</span></span>
+<input class="dose" type="text" maxlength="40" value="${esc(e.dose)}" aria-label="${esc(e.name)} 次數"></label>`).join("");
+    return `<fieldset class="hw-g"><legend>${esc(g)}</legend>${items}</fieldset>`;
+  }).join("");
+  return `<details class="add"><summary>＋ 寄回家練習單</summary><form class="f" id="hw">
+<p class="x" style="margin:0">勾選動作，次數可以改。全部不需要器材。學員會收到一封信，裡面有練習單的連結，打開就能看到每個動作的做法。</p>
+${groups}
+<label>給學員的話（選填，例如這週的重點）<textarea name="note" rows="2" maxlength="500"></textarea></label>
+<p class="x" id="hw-count" style="margin:0">還沒選動作</p>
+<div><button class="go">寄給學員</button></div></form></details>
+<style>.hw-g{border:1px solid #EBD7D9;border-radius:12px;padding:6px 12px 10px;margin:0}.hw-g legend{color:#A25D69;font-size:14px;padding:0 6px}
+.hw-ex{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;padding:6px 0;border-top:1px dashed #F3E6E7;color:#554F49!important;font-size:15px!important}.hw-ex:first-of-type{border-top:0}.hw-ex input[type=checkbox]{width:auto;margin-top:6px}.hw-ex b{font-weight:500;display:block}
+.hw-ex .dose{grid-column:2;display:none;font-size:14px;padding:4px 8px}.hw-ex:has(input:checked) .dose{display:block}.hw-ex:has(input:checked) b{color:#A25D69}</style>`;
+}
+
+function homeworkHistory(list) {
+  if (!list.length) return '<p class="empty">還沒有寄過練習單。</p>';
+  return list.map((n) => {
+    const d = parseData(n.data);
+    const names = (d.items || []).map((it) => (EX_BY_ID[it.id] || {}).name).filter(Boolean);
+    return `<div style="border-top:1px dashed #EBD7D9;padding:8px 0"><b>${esc(ymd(n.date))}</b>　<a href="/practice/${encodeURIComponent(d.token || "")}" target="_blank" rel="noopener">打開練習單</a>
+<br><span class="x">${esc(names.join("、"))}</span>${d.note ? `<br><span class="x pre">給學員的話：${esc(d.note)}</span>` : ""}</div>`;
+  }).join("");
+}
+
+const HW_SCRIPT = `const hw=document.getElementById("hw");
+if(hw){const cnt=()=>{const n=hw.querySelectorAll("input[type=checkbox]:checked").length;document.getElementById("hw-count").textContent=n?"已選 "+n+" 個動作":"還沒選動作"};hw.addEventListener("change",cnt);
+hw.addEventListener("submit",async e=>{e.preventDefault();const items=[...hw.querySelectorAll(".hw-ex")].filter(l=>l.querySelector("input[type=checkbox]").checked).map(l=>({id:l.querySelector("input[type=checkbox]").value,dose:l.querySelector(".dose").value}));
+if(!items.length){alert("請至少選一個動作");return}if(!confirm("要把 "+items.length+" 個動作的練習單寄給學員嗎？"))return;const b=hw.querySelector("button.go");b.disabled=true;
+if(await send({action:"homework-send",items,note:hw.note.value})){alert("已寄出");location.reload()}else b.disabled=false})}`;
+
+async function sendHomework(env, ctx, url, email, d) {
+  const items = (Array.isArray(d.items) ? d.items : []).slice(0, 15)
+    .filter((it) => it && EX_BY_ID[it.id])
+    .map((it) => ({ id: String(it.id), dose: String(it.dose || "").trim().slice(0, 40) || EX_BY_ID[it.id].dose }));
+  if (!items.length) return json({ ok: false, error: "請至少選一個動作" }, 400);
+  if (!mailOn(env)) return json({ ok: false, error: "寄信功能還沒設定好，沒辦法寄出。" }, 503);
+  const note = String(d.note || "").replace(/\r\n?/g, "\n").trim().slice(0, 500);
+  const token = randomToken();
+  const now = new Date().toISOString();
+  const today = twNow().slice(0, 10);
+  await env.DB.prepare("INSERT INTO student_notes (email, kind, date, data, created_at, updated_at) VALUES (?, 'homework', ?, ?, ?, ?)")
+    .bind(email, today, JSON.stringify({ items, note, token }), now, now).run();
+  const prof = (await env.DB.prepare("SELECT name FROM students WHERE email = ?").bind(email).first()) || {};
+  const last = (await env.DB.prepare("SELECT name FROM bookings WHERE lower(email) = ? ORDER BY id DESC LIMIT 1").bind(email).first()) || {};
+  const name = prof.name || last.name || "同學";
+  const link = `${url.origin}/practice/${encodeURIComponent(token)}`;
+  const list = items.map((it, i) => `${i + 1}. ${EX_BY_ID[it.id].name}（${it.dose}）`).join("\n");
+  sendMail(env, ctx, {
+    to: email,
+    subject: "這週的回家練習",
+    body: `${name} 您好，\n\n今天辛苦了！這是這週可以在家練習的動作，都不需要器材，鋪一張瑜伽墊或地毯就可以做：\n\n${list}\n${note ? `\n${note}\n` : ""}\n每個動作的做法、呼吸和要注意的地方，都在這個練習單裡：\n${link}\n\n練習時有任何疼痛、麻、頭暈，或原本的不舒服變嚴重，請先停下來，下次上課跟我說。${SIGN}`,
+  });
+  return json({ ok: true });
+}
+
+// 學員打開的練習單網頁
+async function practicePage(env, token) {
+  await init(env);
+  const n = token && token.length >= 20 && token.length <= 60
+    ? await env.DB.prepare("SELECT * FROM student_notes WHERE kind = 'homework' AND json_extract(data, '$.token') = ?").bind(token).first()
+    : null;
+  const head = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>回家練習｜Rou Wellness</title>
+<style>body{margin:0;background:#FAF4F1;color:#554F49;font:17px/1.85 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}main{max-width:640px;margin:0 auto;padding:28px 18px 64px}
+.brand{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;color:#A25D69;font-size:20px;margin:0}h1{font-family:"Noto Serif TC",serif;font-weight:500;font-size:28px;margin:4px 0 2px}.sub{color:#736861;font-size:15px;margin:0 0 18px}
+.note{background:#F8E5E9;border-radius:16px;padding:12px 16px;margin:0 0 18px;white-space:pre-wrap}
+.ex{background:#fff;border:1px solid #EBD7D9;border-radius:18px;padding:16px 18px;margin:0 0 14px}.ex h2{font-size:19px;font-weight:500;margin:0;color:#A25D69}.meta{color:#736861;font-size:14px;margin:2px 0 8px}.dose{display:inline-block;background:#F8E5E9;color:#A25D69;border-radius:999px;padding:1px 12px;font-size:15px;margin-bottom:6px}
+.ex h3{font-size:15px;font-weight:500;margin:12px 0 2px}.ex p,.ex ul,.ex ol{margin:0}.ex ul,.ex ol{padding-left:1.3em}.ex li+li{margin-top:2px}.tip{font-size:15px;color:#736861}
+.safe{background:#FCEBDD;border-radius:16px;padding:12px 16px;font-size:15px;margin-top:22px}</style></head><body><main><p class="brand">Rou Wellness</p>`;
+  const send = (body, status = 200) => new Response(head + body + "</main></body></html>", { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
+  if (!n) return send('<h1>找不到這份練習單</h1><p class="sub">連結可能不完整，請直接傳訊息給老師。</p>', 404);
+  const d = parseData(n.data);
+  const ul = (arr) => (arr && arr.length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+  const ol = (arr) => (arr && arr.length ? `<ol>${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "");
+  const cards = (d.items || []).filter((it) => EX_BY_ID[it.id]).map((it, i) => {
+    const e = EX_BY_ID[it.id];
+    return `<section class="ex"><h2>${i + 1}. ${esc(e.name)}</h2><p class="meta">${esc(e.position)}・${esc(e.group)}</p><span class="dose">${esc(it.dose || e.dose)}</span>
+<p>${esc(e.purpose)}</p>
+<h3>起始姿勢</h3>${ul(e.setup)}<h3>動作</h3>${ol(e.steps)}<h3>呼吸</h3><p>${esc(e.breath)}</p>
+${e.cues && e.cues.length ? `<h3>注意事項</h3>${ul(e.cues)}` : ""}${e.mistakes && e.mistakes.length ? `<h3>常見錯誤</h3>${ul(e.mistakes)}` : ""}
+${e.easier ? `<h3>覺得太難</h3><p class="tip">${esc(e.easier)}</p>` : ""}${e.harder ? `<h3>覺得太簡單</h3><p class="tip">${esc(e.harder)}</p>` : ""}</section>`;
+  }).join("");
+  return send(`<h1>回家練習</h1><p class="sub">${esc(ymd(n.date))}・柔柔老師</p>
+${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
+<p class="sub">全部不需要器材，鋪一張瑜伽墊或地毯就可以做。慢慢做、配合呼吸，比做很多下更重要。</p>
+${cards}
+<div class="safe">練習時有任何疼痛、麻、頭暈，或原本的不舒服變嚴重，請先停下來，下次上課跟我說。這份練習單是依照你的上課狀況安排的，請不要轉傳給別人照著做。</div>`);
 }
 
 // ---------------- 堂數卡（包堂方案）----------------
@@ -1839,12 +1948,16 @@ export default {
         if (p === "/admin/comments/action") return req.method === "POST" ? await commentAdminAction(req, env, url) : json({ ok: false }, 405);
         return await commentAdminPage(env, url);
       }
+      if (p.startsWith("/practice/")) {
+        if (!env.DB) return new Response("Not found", { status: 404 });
+        return await practicePage(env, decodeURIComponent(p.slice("/practice/".length)).replace(/\/$/, ""));
+      }
       if (p === "/admin/students" || p === "/admin/students/" || p === "/admin/students/action" || p === "/admin/students/one" || p === "/admin/students/records") {
         const a = await adminGate(req, env);
         if (a !== true) return a;
         if (!env.DB) return new Response("資料庫還沒有連上。", { status: 503 });
         if (p === "/admin/students/action") return req.method === "POST" ? await studentAdminAction(req, env, url) : json({ ok: false }, 405);
-        if (p === "/admin/students/records") return req.method === "POST" ? await studentRecordAction(req, env, url) : json({ ok: false }, 405);
+        if (p === "/admin/students/records") return req.method === "POST" ? await studentRecordAction(req, env, ctx, url) : json({ ok: false }, 405);
         if (p === "/admin/students/one") return await studentDetailPage(env, url);
         return url.searchParams.get("view") === "packages" ? await studentAdminPage(env) : await studentListPage(env);
       }
