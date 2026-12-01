@@ -1,5 +1,5 @@
 title: 皮拉提斯的呼吸，不只是「胸廓呼吸」
-date: 2026-12-01
+date: 2026-11-24
 slug: pilates-breathing
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列

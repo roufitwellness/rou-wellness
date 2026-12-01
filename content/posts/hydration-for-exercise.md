@@ -1,5 +1,5 @@
 title: 運動的時候，水要怎麼喝？
-date: 2026-11-27
+date: 2026-11-18
 slug: hydration-for-exercise
 category: 營養學
 image: cover-hydration.jpg
