@@ -20,13 +20,14 @@ HOME_TITLE = "Rou Wellness 柔柔老師｜台中皮拉提斯與重訓教練"
 HOME_DESC = "柔柔老師是台中的皮拉提斯與重訓教練，具醫療專業背景。分享重訓與皮拉提斯的動作要點，以及營養、代謝健康與復健相關知識。"
 IG = "https://www.instagram.com/rou_wellness/"
 FB = "https://www.facebook.com/share/1CLFqLeUiY/?mibextid=wwXIfr"
-LINE = ""  # 填上 LINE 官方帳號加入好友網址，按鈕就會出現
+LINE = ""  # LINE 官方帳號加入好友網址（https://lin.ee/RPa9rku），填上按鈕就會出現；圖文選單設定好再填
 HERO_IMAGE = "hero.jpg"  # 放在 assets/images/ 裡，沒有這張就顯示柔和的粉色拱形
 NOTICE = "目前時間比較有限，2027 年 3 月前暫不接新學員。有任何問題，還是歡迎傳訊息給我，我會回覆你。"
 
 SERVICES = [
     {"name": "客製一對一器械式皮拉提斯", "desc": "依你的身體狀況與目標，一對一設計與調整動作。", "image": "service-1.png"},
     {"name": "一對二器械式皮拉提斯", "desc": "和朋友一起報名的兩人課，一起練習、互相督促。", "image": "service-2.png"},
+    {"name": "線上墊上皮拉提斯", "desc": "視訊一對一或一對二，在家就能跟著練習。", "image": "service-4.jpg", "pos": "62% 50%"},  # pos：圖片在框裡要往哪邊對齊（讓筆電露出來）
     {"name": "淋巴引流", "desc": "一種輕柔的手技，幫助身體放鬆。", "image": "service-3.png"},
 ]
 DISCLAIMER = "本站內容為一般運動與健康促進資訊，不能取代醫療專業的評估與建議。"
@@ -69,6 +70,7 @@ def inline(text):
     t = esc(text)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2" rel="noopener" target="_blank">\1</a>', t)
+    t = re.sub(r"\[([^\]]+)\]\((/[^)\s]*)\)", r'<a href="\2">\1</a>', t)  # 站內連結，同一個分頁打開
     return t
 
 
@@ -171,17 +173,28 @@ def closing():
         '<h2>想了解適合你的課程？</h2>'
         '<p>Instagram 有不一樣的內容，歡迎追蹤。</p>'
         f'<div class="closing-btns">{btns}</div>'
-        '<nav class="closing-nav" aria-label="網站連結"><a href="/posts/">文章</a><a href="/#services">服務</a><a href="/about/">關於</a><a href="/feedback/">學員回饋</a></nav>'
+        '<nav class="closing-nav" aria-label="網站連結"><a href="/posts/">文章</a><a href="/#services">服務</a><a href="/faq/">常見問題</a><a href="/about/">關於</a><a href="/feedback/">學員回饋</a></nav>'
         '</div></section>'
     )
 
 
-def page(title, desc, path, main, kind="website", ld=None, full_title=None, noindex=False):
+def crumbs(*items):
+    """麵包屑結構化資料：讓 Google 搜尋結果顯示「首頁 › 文章 › 標題」這樣的路徑。items 是 (名稱, 路徑)。"""
+    trail = [(SITE_NAME, "/")] + list(items)
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE_URL + u} for i, (n, u) in enumerate(trail)]}
+
+
+def page(title, desc, path, main, kind="website", ld=None, full_title=None, noindex=False, image=None):
     url = SITE_URL + path
     t = full_title or f"{title}｜{SITE_NAME}"
-    ld_tag = ""
-    if ld:
-        ld_tag = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+    # 分享到 LINE、FB 時顯示的圖片：有指定就用指定的，沒有就用首頁大圖
+    share = image if has_img(image) else (HERO_IMAGE if has_img(HERO_IMAGE) else None)
+    og_img = (f'<meta property="og:image" content="{SITE_URL}/images/{esc(share)}">\n'
+              f'<meta property="og:image:alt" content="{esc(title)}">\n'
+              f'<meta name="twitter:image" content="{SITE_URL}/images/{esc(share)}">') if share else ""
+    lds = ld if isinstance(ld, list) else ([ld] if ld else [])
+    ld_tag = "".join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False).replace("</", "<\\/") + "</script>" for x in lds)
     return f"""<!doctype html>
 <html lang="zh-Hant-TW">
 <head>
@@ -197,7 +210,10 @@ def page(title, desc, path, main, kind="website", ld=None, full_title=None, noin
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
 <meta property="og:locale" content="zh_TW">
-<meta name="twitter:card" content="summary">
+{og_img}
+<meta name="twitter:card" content="{"summary_large_image" if share else "summary"}">
+<meta name="twitter:title" content="{esc(t)}">
+<meta name="twitter:description" content="{esc(desc)}">
 <meta name="theme-color" content="#FBF4F2">
 <meta name="google-site-verification" content="rgBamp5bB5_OIsSn6_DsuY9uL47e_mf1MT2KMcageq4" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -211,7 +227,7 @@ def page(title, desc, path, main, kind="website", ld=None, full_title=None, noin
 <div class="wrap">
 <header class="top">
   <a class="brand" href="/">Rou Wellness</a>
-  <nav aria-label="主選單"><a href="/posts/">文章</a><a href="/#services">服務</a><a href="/about/">關於</a></nav>
+  <nav aria-label="主選單"><a href="/posts/">文章</a><a href="/#services">服務</a><a href="/faq/">常見問題</a><a href="/about/">關於</a></nav>
 </header>
 <main>
 {main}
@@ -305,6 +321,29 @@ def engage(p):
 <script src="{v("post.js")}" defer></script>"""
 
 
+def faq_groups(body):
+    """content/faq.md：「## 分類」底下放「### 問題」，問題下面的段落就是回答。"""
+    groups = []
+    for line in body.splitlines():
+        s = line.strip()
+        if s.startswith("## "):
+            groups.append({"name": s[3:], "items": []})
+        elif s.startswith("### "):
+            groups[-1]["items"].append({"q": s[4:], "a": []})
+        elif groups and groups[-1]["items"]:
+            groups[-1]["items"][-1]["a"].append(line)
+    for g in groups:
+        for it in g["items"]:
+            it["a"] = "\n".join(it["a"]).strip()
+    return groups
+
+
+def plain(md):
+    """把回答裡的 Markdown 變成純文字，給搜尋引擎的結構化資料用。"""
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", md)
+    return re.sub(r"\s*\n\s*", " ", t.replace("**", "")).strip()
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -316,7 +355,8 @@ def main():
     shutil.copy(ROOT / "assets" / "post.js", OUT / "post.js")
     copy_images()
 
-    posts = [load(p) for p in sorted((ROOT / "content" / "posts").glob("*.md"))]
+    # 文章檔加一行「draft: true」就是草稿：不會出現在網站上，拿掉那一行才會發布
+    posts = [p for p in (load(f) for f in sorted((ROOT / "content" / "posts").glob("*.md"))) if p.get("draft") != "true"]
     posts.sort(key=lambda p: p["date"], reverse=True)
     about = load(ROOT / "content" / "about.md")
 
@@ -333,7 +373,7 @@ def main():
     # 首頁
     hero_media = img(HERO_IMAGE, NAME, eager=True) if has_img(HERO_IMAGE) else ""
     svcs = "".join(
-        f'<div class="svc"><div class="svc-img">{img(s["image"], s["name"]) if has_img(s.get("image")) else ""}</div>'
+        f'<div class="svc"><div class="svc-img"{f' style="--pos:{s["pos"]}"' if s.get("pos") else ""}>{img(s["image"], s["name"]) if has_img(s.get("image")) else ""}</div>'
         f'<h3>{esc(s["name"])}</h3><p>{esc(s["desc"])}</p></div>'
         for s in SERVICES
     )
@@ -363,19 +403,31 @@ def main():
   <p class="all"><a href="/feedback/">我也想留下回饋 →</a></p>
 </section>
 <script src="{v("feedback.js")}" defer></script>"""
-    ld = {"@context": "https://schema.org", "@type": "Person", "name": NAME, "url": SITE_URL + "/",
-          "jobTitle": "皮拉提斯與重訓教練", "sameAs": [u for u in (IG, FB, LINE) if u]}
-    write("index.html", page(SITE_NAME, HOME_DESC, "/", home, ld=ld, full_title=HOME_TITLE))
+    person = {"@context": "https://schema.org", "@type": "Person", "@id": SITE_URL + "/#person", "name": NAME,
+              "alternateName": "Rou Wellness", "url": SITE_URL + "/", "description": HOME_DESC,
+              "jobTitle": "皮拉提斯與重訓教練",
+              "image": SITE_URL + "/images/" + (about.get("image") or HERO_IMAGE),
+              "address": {"@type": "PostalAddress", "addressLocality": "台中市", "addressCountry": "TW"},
+              "areaServed": {"@type": "City", "name": "台中市"},
+              "knowsAbout": ["器械式皮拉提斯", "重量訓練", "淋巴引流", "職能治療", "營養", "代謝健康"],
+              "makesOffer": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": s["name"], "description": s["desc"],
+                              "areaServed": "台灣" if "線上" in s["name"] else "台中市"}} for s in SERVICES],
+              "sameAs": [u for u in (IG, FB, LINE) if u]}
+    website = {"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "url": SITE_URL + "/",
+               "inLanguage": "zh-Hant-TW", "publisher": {"@id": SITE_URL + "/#person"}}
+    write("index.html", page(SITE_NAME, HOME_DESC, "/", home, ld=[person, website], full_title=HOME_TITLE))
 
     # 文章列表
     write("posts/index.html", page("全部文章", "重訓、皮拉提斯、營養、代謝健康與復健相關知識，所有文章列表。", "/posts/",
-          f'<section class="sec first"><h1 class="page-title">全部文章</h1>{filter_bar()}<div class="cards">{"".join(card(p) for p in posts)}</div></section>'))
+          f'<section class="sec first"><h1 class="page-title">全部文章</h1>{filter_bar()}<div class="cards">{"".join(card(p) for p in posts)}</div></section>',
+          ld=crumbs(("全部文章", "/posts/"))))
 
     # 分類頁
     for c in used:
         ps = [p for p in posts if p.get("category") == c["name"]]
         write(f'category/{c["slug"]}/index.html', page(c["name"], c["desc"], f'/category/{c["slug"]}/',
-              f'<section class="sec first"><h1 class="page-title">{esc(c["name"])}</h1><p class="lead">{esc(c["desc"])}</p>{filter_bar(c["slug"])}<div class="cards">{"".join(card(p) for p in ps)}</div></section>'))
+              f'<section class="sec first"><h1 class="page-title">{esc(c["name"])}</h1><p class="lead">{esc(c["desc"])}</p>{filter_bar(c["slug"])}<div class="cards">{"".join(card(p) for p in ps)}</div></section>',
+              ld=crumbs(("全部文章", "/posts/"), (c["name"], f'/category/{c["slug"]}/')), image=ps[0].get("image")))
 
     # 系列頁
     used_series = []
@@ -384,7 +436,8 @@ def main():
         if ps:
             used_series.append(s)
             write(f'series/{s["slug"]}/index.html', page(s["name"], s["desc"], f'/series/{s["slug"]}/',
-                  f'<section class="sec first"><h1 class="page-title">{esc(s["name"])}</h1><p class="lead">{esc(s["desc"])}</p><div class="cards">{"".join(card(p) for p in ps)}</div></section>'))
+                  f'<section class="sec first"><h1 class="page-title">{esc(s["name"])}</h1><p class="lead">{esc(s["desc"])}</p><div class="cards">{"".join(card(p) for p in ps)}</div></section>',
+                  ld=crumbs(("全部文章", "/posts/"), (s["name"], f'/series/{s["slug"]}/')), image=ps[0].get("image")))
 
     # 文章清單（給 worker 確認留言和按讚的文章存在，也用在留言管理頁顯示標題）
     write("posts.json", json.dumps({p["slug"]: p["title"] for p in posts}, ensure_ascii=False))
@@ -409,15 +462,43 @@ def main():
 {engage(p)}
 </article>
 {more}"""
-        ld = {"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "description": p["description"],
-              "datePublished": p["date"], "dateModified": p["date"], "inLanguage": "zh-Hant-TW",
-              "author": {"@type": "Person", "name": NAME}, "mainEntityOfPage": f'{SITE_URL}/posts/{p["slug"]}/'}
-        write(f'posts/{p["slug"]}/index.html', page(p["title"], p["description"], f'/posts/{p["slug"]}/', main_html, kind="article", ld=ld))
+        # 文章有大幅修改時，可以在文章檔加一行「updated: 2026-12-01」，搜尋引擎會知道內容更新過
+        art = {"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "description": p["description"],
+               "datePublished": p["date"], "dateModified": p.get("updated") or p["date"], "inLanguage": "zh-Hant-TW",
+               "author": {"@type": "Person", "@id": SITE_URL + "/#person", "name": NAME, "url": SITE_URL + "/about/"},
+               "publisher": {"@type": "Person", "@id": SITE_URL + "/#person", "name": NAME},
+               "mainEntityOfPage": f'{SITE_URL}/posts/{p["slug"]}/'}
+        if has_img(p.get("image")):
+            art["image"] = f'{SITE_URL}/images/{p["image"]}'
+        if c:
+            art["articleSection"] = c["name"]
+        trail = [("全部文章", "/posts/")] + ([(c["name"], f'/category/{c["slug"]}/')] if c else []) + [(p["title"], f'/posts/{p["slug"]}/')]
+        write(f'posts/{p["slug"]}/index.html', page(p["title"], p["description"], f'/posts/{p["slug"]}/', main_html, kind="article",
+              ld=[art, crumbs(*trail)], image=p.get("image")))
 
     # 關於
     cover = f'<div class="cover">{img(about["image"], about["title"], eager=True)}</div>' if has_img(about.get("image")) else ""
     write("about/index.html", page(about["title"], about["description"], "/about/",
-          f'<article class="post"><h1 class="page-title">{esc(about["title"])}</h1>{cover}<div class="prose">{md_to_html(about["body"])}</div></article>'))
+          f'<article class="post"><h1 class="page-title">{esc(about["title"])}</h1>{cover}<div class="prose">{md_to_html(about["body"])}</div></article>',
+          ld=[{"@context": "https://schema.org", "@type": "ProfilePage", "mainEntity": {"@id": SITE_URL + "/#person"}},
+              crumbs((about["title"], "/about/"))], image=about.get("image")))
+
+    # 常見問題：內容在 content/faq.md。每一題都會變成可以點開的問答，並告訴 Google 這是 FAQ。
+    faq = load(ROOT / "content" / "faq.md")
+    groups = faq_groups(faq["body"])
+    faq_html = "".join(
+        f'<section class="faq-group"><h2>{esc(g["name"])}</h2>' + "".join(
+            f'<details class="faq-item"><summary>{esc(it["q"])}</summary><div class="faq-a">{md_to_html(it["a"])}</div></details>'
+            for it in g["items"]) + "</section>"
+        for g in groups)
+    faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": it["q"], "acceptedAnswer": {"@type": "Answer", "text": plain(it["a"])}}
+        for g in groups for it in g["items"]]}
+    write("faq/index.html", page(faq["title"], faq["description"], "/faq/",
+          f'<article class="post"><h1 class="page-title">{esc(faq["title"])}</h1>'
+          '<p class="lead">課程、預約、請假與上課安全的常見問題。沒有找到你想問的，歡迎直接傳訊息給我。</p>'
+          f'<div class="faq">{faq_html}</div></article>',
+          ld=[faq_ld, crumbs((faq["title"], "/faq/"))]))
 
     # 學員回饋
     fb_main = ('<article class="post"><h1 class="page-title">學員回饋</h1>'
@@ -439,7 +520,7 @@ def main():
     terms_html = md_to_html(terms["body"])
     terms_ver = hashlib.sha1(terms["body"].encode("utf8")).hexdigest()[:10]
     write("booking/terms/index.html", page(terms["title"], terms["description"], "/booking/terms/",
-          f'<article class="post"><p class="crumb"><a href="/booking/">← 回到預約</a></p><h1 class="page-title">{esc(terms["title"])}</h1><div class="prose">{terms_html}</div></article>', noindex=True))
+          f'<article class="post"><p class="crumb"><a href="/faq/">← 常見問題</a></p><h1 class="page-title">{esc(terms["title"])}</h1><div class="prose">{terms_html}</div></article>', noindex=True))
 
     # 學員預約：老師在 /admin/booking 開時段，學員登入（Google 或 Email 連結）後選時段，預約後寄確認信。
     # 這頁不放在選單、不給搜尋引擎收錄，網址由老師自己傳給學員。
@@ -490,15 +571,15 @@ def main():
     write("booking/index.html", page("學員預約", "柔柔老師的課程預約。", "/booking/", bk_main, noindex=True))
 
     # 404
-    write("404.html", page("找不到頁面", "找不到這個頁面。", "/404.html",
+    write("404.html", page("找不到頁面", "找不到這個頁面。", "/404.html", noindex=True, main=
           '<section class="sec first"><h1 class="page-title">找不到這個頁面</h1><p>網址可能打錯了，或文章已經移動。<a href="/">回首頁</a></p></section>'))
 
     # 搜尋引擎檔案
     newest = posts[0]["date"] if posts else None
-    urls = [("/", newest), ("/posts/", newest), ("/about/", None), ("/feedback/", None)]
+    urls = [("/", newest), ("/posts/", newest), ("/faq/", None), ("/about/", None), ("/feedback/", None)]
     urls += [(f'/category/{c["slug"]}/', None) for c in used]
     urls += [(f'/series/{s["slug"]}/', None) for s in used_series]
-    urls += [(f'/posts/{p["slug"]}/', p["date"]) for p in posts]
+    urls += [(f'/posts/{p["slug"]}/', p.get("updated") or p["date"]) for p in posts]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for path, d in urls:
         sm.append(f"<url><loc>{SITE_URL}{path}</loc>" + (f"<lastmod>{d}</lastmod>" if d else "") + "</url>")
