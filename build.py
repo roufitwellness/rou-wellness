@@ -520,7 +520,7 @@ def main():
     terms_html = md_to_html(terms["body"])
     terms_ver = hashlib.sha1(terms["body"].encode("utf8")).hexdigest()[:10]
     write("booking/terms/index.html", page(terms["title"], terms["description"], "/booking/terms/",
-          f'<article class="post"><p class="crumb"><a href="/booking/">← 回到預約</a></p><h1 class="page-title">{esc(terms["title"])}</h1><div class="prose">{terms_html}</div></article>', noindex=True))
+          f'<article class="post"><p class="crumb"><a href="/faq/">← 常見問題</a></p><h1 class="page-title">{esc(terms["title"])}</h1><div class="prose">{terms_html}</div></article>', noindex=True))
 
     # 學員預約：老師在 /admin/booking 開時段，學員登入（Google 或 Email 連結）後選時段，預約後寄確認信。
     # 這頁不放在選單、不給搜尋引擎收錄，網址由老師自己傳給學員。
