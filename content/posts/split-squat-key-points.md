@@ -1,9 +1,10 @@
 title: 原地分腿蹲怎麼做？前後腳站姿的 5 個重點
-date: 2026-12-01
+date: 2026-11-28
 slug: split-squat-key-points
 category: 重訓動作要點
 series: 下肢蹲系列
 episode: 3
+image: cover-split-squat.jpg
 description: 原地分腿蹲是從雙腳蹲走向單腳訓練的中間站。這篇整理站距、下蹲、起身的 5 個重點，常見的膝蓋往前推、膝蓋內夾，以及初學者可以怎麼從跪姿開始。
 ---
 前兩集，我們練了徒手深蹲和高腳杯深蹲，都是雙腳站在一起的蹲。這一集來看「原地分腿蹲」：雙腳一前一後站，再往下蹲。

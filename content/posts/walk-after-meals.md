@@ -1,5 +1,5 @@
 title: 久坐一整天，起來走一走對血糖有幫助嗎？
-date: 2026-11-27
+date: 2026-11-22
 slug: walk-after-meals
 category: 代謝健康
 image: cover-walk-after-meals.jpg

@@ -1,7 +1,8 @@
 title: 運動前後，要怎麼吃？
-date: 2026-12-01
+date: 2026-11-27
 slug: eating-before-after-exercise
 category: 營養學
+image: cover-eating-exercise.jpg
 description: 運動前要不要吃？運動後要多快吃？這篇整理國際運動營養學會關於「進食時機」的立場文件，以及一般有運動習慣的人可以怎麼安排。
 ---
 運動前要不要先吃東西？練完是不是一定要馬上喝蛋白飲？這是開始運動後，很常遇到的問題。

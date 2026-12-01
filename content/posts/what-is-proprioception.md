@@ -1,5 +1,5 @@
 title: 本體覺是什麼？為什麼閉上眼睛就站不穩
-date: 2026-11-27
+date: 2026-11-21
 slug: what-is-proprioception
 category: 復健相關知識
 image: cover-proprioception.jpg
