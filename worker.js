@@ -166,6 +166,9 @@ async function migrate(env) {
     if (!(results || []).some((c) => c.name === col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
   }
   await env.DB.batch(Object.entries(RENAMED).map(([a, b]) => env.DB.prepare("UPDATE slots SET service = ? WHERE service = ?").bind(b, a)));
+  // 登入期限縮短時，已經登入的人也照新的期限：超過 SESSION_DAYS 天的登入狀態一律縮短
+  await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE expires_at > ?")
+    .bind(new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString(), new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString()).run();
 }
 async function getSetting(env, key) {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
@@ -1442,7 +1445,7 @@ async function studentAdminAction(req, env, url) {
 }
 
 // ---------------- 學員帳號（Google 登入／Email 登入連結）----------------
-const SESSION_DAYS = 60;
+const SESSION_DAYS = 30; // 登入後保持幾天（老師 2026-12 決定從 60 天改成 30 天）
 const LINK_MINUTES = 15;
 const COOKIE = "rou_s";
 // 平常就是 Google 的正式網址；測試時可以用環境變數換成假的伺服器
