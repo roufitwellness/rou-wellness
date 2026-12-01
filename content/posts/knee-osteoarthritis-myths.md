@@ -29,19 +29,17 @@ description: 退化性膝關節炎不只是年紀大、軟骨磨光。整理 4 �
 
 ## 迷思三：吃葡萄糖胺、豬腳，就能把軟骨補回來
 
-很多人以為「吃什麼補什麼」。但同一份指引是**強烈建議不要**用葡萄糖胺來治療膝關節炎，因為在沒有廠商贊助的研究裡，看不到明確的效果。
+很多人以為「吃什麼補什麼」。目前葡萄糖胺的研究結果並不一致，還不能把它當成已經證實可以讓軟骨再生的方法。要不要吃、怎麼吃，可以和你的醫師或藥師討論。
 
 至於豬腳、雞腳這類富含膠原蛋白的食物，吃下去會被消化分解，**不會直接變成你的膝蓋軟骨**。
 
 比較實際的是：吃得夠、營養均衡，維持肌肉量和適當的體重。可以參考[運動新手一天要吃多少蛋白質？](/posts/protein-for-beginners/)
 
-## 迷思四：打玻尿酸或 PRP，軟骨就會長回來
+## 迷思四：打了玻尿酸或 PRP，就不用再運動了
 
-玻尿酸和 PRP（高濃度血小板血漿）都有研究在探討它們對疼痛和功能的影響，但**症狀改善，不等於軟骨再生**。
+玻尿酸、PRP（高濃度血小板血漿）這些注射，是醫師可能會依個人狀況評估的治療選擇之一，也有研究在探討它們對疼痛和功能的幫助。適不適合你、什麼時候打，請和你的醫師好好討論。
 
-而且，上面提到的 2019 年指引，對這兩種注射其實是保守的：膝關節的玻尿酸注射是「有條件地不建議」，PRP 則是「強烈不建議」，主要是因為研究品質和結果還不一致。要不要打，請和你的醫師好好討論。
-
-不管有沒有打針，更重要的是把症狀改善後的功能留下來：
+不過，**症狀改善，不等於軟骨長回來**。不管有沒有接受注射，運動都是很重要的一環，醫師和運動專業可以分工合作。治療讓疼痛比較緩和之後，更重要的是把改善後的功能留下來：
 
 1. **規律運動**：維持肌力和活動能力。
 2. **漸進負荷**：依身體狀況慢慢增加訓練。
@@ -65,6 +63,5 @@ description: 退化性膝關節炎不只是年紀大、軟骨磨光。整理 4 �
 
 ## 資料來源
 
-- Kolasinski SL, et al. 2019 American College of Rheumatology/Arthritis Foundation Guideline for the Management of Osteoarthritis of the Hand, Hip, and Knee. *Arthritis & Rheumatology*. 2020;72(2):220–233.
-- American College of Rheumatology. 新版退化性關節炎治療指引新聞稿（運動、葡萄糖胺、玻尿酸、PRP 的建議）。https://rheumatology.org/press-releases/american-college-of-rheumatology-arthritis-foundation-release-updated-treatment-guideline-for-osteoarthritis
+- Kolasinski SL, et al. 2019 American College of Rheumatology/Arthritis Foundation Guideline for the Management of Osteoarthritis of the Hand, Hip, and Knee. *Arthritis & Rheumatology*. 2020;72(2):220–233.（運動是膝關節炎的重要治療）
 - American Family Physician. Osteoarthritis Management: Updated Guidelines from the American College of Rheumatology and Arthritis Foundation. 2021. https://www.aafp.org/pubs/afp/issues/2021/0115/p120.html
