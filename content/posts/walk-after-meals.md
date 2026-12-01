@@ -2,6 +2,7 @@ title: 久坐一整天，起來走一走對血糖有幫助嗎？
 date: 2026-11-27
 slug: walk-after-meals
 category: 代謝健康
+image: cover-walk-after-meals.jpg
 description: 上班族常常一坐就是好幾個小時。這篇整理一篇 2022 年的系統性回顧，看看打斷久坐、起來站或輕鬆走一走，對飯後血糖的影響，以及這項研究的限制。
 ---
 很多人上班一坐下來，回過神已經是下午。吃完午餐，也是馬上坐回電腦前面。
