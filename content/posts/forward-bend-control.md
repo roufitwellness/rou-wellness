@@ -1,6 +1,6 @@
 draft: true
 title: 前彎摸不到地板？關鍵不只在腿後側
-date: 2026-12-01
+date: 2026-11-23
 slug: forward-bend-control
 category: 運動觀念
 image: cover-forward-bend.jpg

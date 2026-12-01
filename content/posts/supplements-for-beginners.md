@@ -1,6 +1,5 @@
-draft: true
 title: 剛開始運動，要買補給品嗎？給新手的補給品指南
-date: 2026-12-01
+date: 2026-11-17
 slug: supplements-for-beginners
 category: 營養學
 image: cover-supplements.jpg

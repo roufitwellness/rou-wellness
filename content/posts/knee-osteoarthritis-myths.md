@@ -1,6 +1,5 @@
-draft: true
 title: 膝蓋退化就不能運動嗎？退化性關節炎的 4 個迷思
-date: 2026-12-01
+date: 2026-11-10
 slug: knee-osteoarthritis-myths
 category: 復健相關知識
 image: cover-knee-osteoarthritis.jpg

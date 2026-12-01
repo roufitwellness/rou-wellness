@@ -1,6 +1,6 @@
 draft: true
 title: 減脂一定要戒澱粉嗎？認識抗性澱粉
-date: 2026-12-01
+date: 2026-11-15
 slug: resistant-starch
 category: 營養學
 image: cover-resistant-starch.jpg

@@ -1,6 +1,5 @@
-draft: true
 title: 抬手時肩膀喀喀響？常見的 3 種肩彈響原因
-date: 2026-12-01
+date: 2026-11-06
 slug: shoulder-clicking
 category: 復健相關知識
 image: cover-shoulder-clicking.jpg

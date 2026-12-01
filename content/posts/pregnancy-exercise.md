@@ -1,6 +1,5 @@
-draft: true
 title: 懷孕了還能運動嗎？孕期運動的 5 個身體變化與調整
-date: 2026-12-01
+date: 2026-11-20
 slug: pregnancy-exercise
 category: 運動觀念
 image: cover-pregnancy-exercise.jpg
