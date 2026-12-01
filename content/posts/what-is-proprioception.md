@@ -2,6 +2,7 @@ title: 本體覺是什麼？為什麼閉上眼睛就站不穩
 date: 2026-11-27
 slug: what-is-proprioception
 category: 復健相關知識
+image: cover-proprioception.jpg
 description: 本體覺是感覺身體位置的能力。這篇聊聊本體覺是什麼、日常生活中怎麼用到它，以及皮拉提斯和重訓裡的相關練習。
 ---
 在〈墊上皮拉提斯和器械皮拉提斯，差在哪裡？〉那篇，我提到了「本體覺」這個詞。這篇就來聊聊，它到底是什麼。

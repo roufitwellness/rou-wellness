@@ -4,6 +4,7 @@ slug: goblet-squat-key-points
 category: 重訓動作要點
 series: 下肢蹲系列
 episode: 2
+image: cover-goblet-squat.jpg
 description: 高腳杯深蹲是從徒手深蹲進階到負重的常見選擇。這篇整理握法、重量位置、下蹲與起身的 5 個重點，以及練習時的注意事項。
 ---
 上一集我們把徒手深蹲做穩了。這一集來看「高腳杯深蹲」：把一顆壺鈴或啞鈴抱在胸前，再往下蹲。

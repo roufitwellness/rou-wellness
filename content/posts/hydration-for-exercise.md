@@ -2,6 +2,7 @@ title: 運動的時候，水要怎麼喝？
 date: 2026-11-27
 slug: hydration-for-exercise
 category: 營養學
+image: cover-hydration.jpg
 description: 運動前、運動中、運動後，水要怎麼喝？這篇整理美國運動醫學會的立場聲明，以及怎麼估計自己流了多少汗。
 ---
 上課的時候，常有人問我：運動中可以喝水嗎？要喝多少才夠？
