@@ -1,5 +1,5 @@
 title: 高腳杯深蹲怎麼做？把重量抱在胸前的 5 個重點
-date: 2026-11-27
+date: 2026-11-19
 slug: goblet-squat-key-points
 category: 重訓動作要點
 series: 下肢蹲系列

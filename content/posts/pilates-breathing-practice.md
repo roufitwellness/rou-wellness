@@ -1,5 +1,5 @@
 title: 在家練習皮拉提斯呼吸：3 個練習與常見代償
-date: 2026-12-01
+date: 2026-11-26
 slug: pilates-breathing-practice
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列
