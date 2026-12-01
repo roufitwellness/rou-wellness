@@ -355,7 +355,8 @@ def main():
     shutil.copy(ROOT / "assets" / "post.js", OUT / "post.js")
     copy_images()
 
-    posts = [load(p) for p in sorted((ROOT / "content" / "posts").glob("*.md"))]
+    # 文章檔加一行「draft: true」就是草稿：不會出現在網站上，拿掉那一行才會發布
+    posts = [p for p in (load(f) for f in sorted((ROOT / "content" / "posts").glob("*.md"))) if p.get("draft") != "true"]
     posts.sort(key=lambda p: p["date"], reverse=True)
     about = load(ROOT / "content" / "about.md")
 
