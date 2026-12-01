@@ -3,6 +3,7 @@ title: 減脂一定要戒澱粉嗎？認識抗性澱粉
 date: 2026-12-01
 slug: resistant-starch
 category: 營養學
+image: cover-resistant-starch.jpg
 description: 減脂不需要把澱粉全部拿掉。認識抗性澱粉是什麼、對飽足感和血糖的可能幫助，哪些食物含有抗性澱粉，以及冷飯怎麼保存才安全。
 ---
 「我想減脂，是不是要把飯、麵都戒掉？」

@@ -3,6 +3,7 @@ title: 膝蓋退化就不能運動嗎？退化性關節炎的 4 個迷思
 date: 2026-12-01
 slug: knee-osteoarthritis-myths
 category: 復健相關知識
+image: cover-knee-osteoarthritis.jpg
 description: 退化性膝關節炎不只是年紀大、軟骨磨光。整理 4 個常見迷思：能不能運動、葡萄糖胺和豬腳有沒有用、打玻尿酸或 PRP 之後要做什麼，以及膝蓋日常友善的 3 個原則。
 ---
 「醫生說我膝蓋退化了，是不是以後都不能蹲、不能運動？」

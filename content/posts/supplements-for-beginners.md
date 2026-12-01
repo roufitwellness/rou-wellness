@@ -3,6 +3,7 @@ title: 剛開始運動，要買補給品嗎？給新手的補給品指南
 date: 2026-12-01
 slug: supplements-for-beginners
 category: 營養學
+image: cover-supplements.jpg
 description: 剛開始運動不用急著買補給品。先顧好飲食、睡眠和訓練，再看蛋白粉、肌酸、咖啡因、魚油這些常見補給品適不適合你，以及哪些新手可以先不用買。
 ---
 剛開始上健身房或皮拉提斯，常常會看到別人在喝蛋白粉、吃肌酸，心裡會想：「我是不是也要買？」

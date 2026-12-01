@@ -3,6 +3,7 @@ title: 抬手時肩膀喀喀響？常見的 3 種肩彈響原因
 date: 2026-12-01
 slug: shoulder-clicking
 category: 復健相關知識
+image: cover-shoulder-clicking.jpg
 description: 肩膀抬起來會喀喀響，不一定是壞事，但如果伴隨卡卡、疼痛，就值得注意。整理三種常見的動作原因，以及胸椎和呼吸的影響。
 ---
 「我手舉起來，肩膀會喀一聲，這樣正常嗎？」
