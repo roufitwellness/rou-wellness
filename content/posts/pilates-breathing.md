@@ -4,6 +4,7 @@ slug: pilates-breathing
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列
 episode: 1
+image: cover-pilates-breathing.jpg
 description: 呼吸是皮拉提斯動作原則的第一步。這篇整理呼吸原則裡的身心覺察、呼吸的三維動作、正確啟動肌肉三個重點，以及常見的呼吸模式。
 ---
 上皮拉提斯，老師一下說吸氣、一下說吐氣，很多人動作還沒做好，氣就先亂了。也有人聽過「皮拉提斯要用胸式呼吸」，於是拼命把胸口往上撐，結果肩頸越來越緊。

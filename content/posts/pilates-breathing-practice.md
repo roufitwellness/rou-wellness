@@ -4,6 +4,7 @@ slug: pilates-breathing-practice
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列
 episode: 2
+image: cover-pilates-breathing-practice.jpg
 description: 皮拉提斯呼吸系列第二集。整理仰躺胸廓呼吸、坐姿前彎呼吸、找到腹橫肌三個在家練習，以及常見的代償和練習時的注意事項。
 ---
 上一集我們聊了皮拉提斯呼吸的觀念：先察覺自己怎麼呼吸、胸廓會往前後和兩側活動，以及吐氣時骨盆底肌和腹橫肌會先啟動。這是「皮拉提斯呼吸系列」的第二集，來看看在家可以怎麼練習。
