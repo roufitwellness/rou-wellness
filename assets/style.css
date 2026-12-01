@@ -275,3 +275,11 @@ a.ser:hover{color:var(--accent);text-decoration:underline}
 .faq-a{padding:0 20px 18px;font-size:16px;line-height:1.95}
 .faq-a > * + *{margin-top:.9em}
 @media (max-width:520px){.faq-item summary{padding:14px 16px;font-size:16px}.faq-a{padding:0 16px 16px}}
+
+/* 新學員健康問卷 */
+.bk-health label span,.bk-q p span{color:var(--muted);font-size:13.5px}
+.bk-q p{margin:0 0 6px}
+.bk-chks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
+.bk-chk{display:flex!important;align-items:center;gap:6px;font-size:15px}
+.bk-chk input{width:auto;margin:0}
+.bk-trial{color:var(--accent);font-weight:500}

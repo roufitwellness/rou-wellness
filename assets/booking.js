@@ -33,7 +33,7 @@
     return;
   }
 
-  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='',waits={},offerHours=6;
+  var user=null,slots=[],filter='',chosen=null,tsWidget=null,tsKey='',waits={},offerHours=6,newMode=false,trialPrices={};
   var list=$('bk-slots'),form=$('bk-form'),fmsg=$('bk-msg');
 
   // ---------- 登入 ----------
@@ -81,6 +81,9 @@
 
   function showAccount(cfg){
     user=cfg.user;
+    newMode=!!(cfg.newOpen&&cfg.newStudent);trialPrices=cfg.trialPrices||{};
+    $('bk-health').hidden=!newMode;
+    form.name.placeholder=newMode?'請填完整姓名':'';
     $('bk-login').hidden=!!user;
     $('bk-account').hidden=!user;
     if(user){
@@ -223,6 +226,7 @@
       return;
     }
     $('bk-chosen').textContent=chosen.service+'　'+chosen.when;
+    if(newMode&&trialPrices[chosen.service]){var tp=el('span','bk-trial','　首次體驗價 $'+trialPrices[chosen.service].toLocaleString('en-US')+(chosen.group?'／人':''));$('bk-chosen').appendChild(tp)}
     setupPartners();
     form.hidden=false;fmsg.textContent='';
     form.scrollIntoView({behavior:'smooth',block:'start'});
@@ -246,8 +250,8 @@
   function setupPartners(){
     var g=!!(chosen&&chosen.group);
     $('bk-partners').hidden=!g;
-    form.contact.required=g;
-    $('bk-contact-hint').textContent=g?'（一對二課程必填，臨時有變動時方便聯絡你）':'（選填，臨時有變動時方便聯絡你）';
+    form.contact.required=g||newMode;
+    $('bk-contact-hint').textContent=newMode?'（第一次預約請填手機號碼）':g?'（一對二課程必填，臨時有變動時方便聯絡你）':'（選填，臨時有變動時方便聯絡你）';
     if(g){
       while(prows.children.length>maxPartners())prows.lastChild.remove();
       while(prows.children.length<maxPartners())partnerRow(true);
@@ -263,7 +267,8 @@
     e.preventDefault();if(!chosen)return;
     if(!form.agree.checked){fmsg.textContent='請先閱讀預約須知與條款，並勾選同意。';form.agree.focus();return}
     var btn=form.querySelector('button[type=submit]');btn.disabled=true;fmsg.textContent='';
-    api('/api/booking',{slot_id:chosen.id,name:form.name.value,contact:form.contact.value,note:form.note.value,partners:collectPartners(),agree:form.agree.checked,terms:form.querySelector('.bk-terms').dataset.version}).then(function(x){
+    var health=newMode?{pain:form.h_pain.value,injury:form.h_injury.value,conditions:[].map.call(form.querySelectorAll('[name=h_cond]:checked'),function(c){return c.value}),conditionOther:form.h_cond_other.value,meds:form.h_meds.value,doctor:form.h_doctor.value,lifestyle:form.h_life.value,exercise:form.h_exercise.value,goals:form.h_goals.value}:null;
+    api('/api/booking',{slot_id:chosen.id,name:form.name.value,contact:form.contact.value,note:form.note.value,partners:collectPartners(),agree:form.agree.checked,terms:form.querySelector('.bk-terms').dataset.version,health:health}).then(function(x){
       btn.disabled=false;
       if(x.ok){
         var d=x.j;
