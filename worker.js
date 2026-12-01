@@ -160,12 +160,17 @@ async function migrate(env) {
   const add = [["slots", "room_id", "INTEGER"], ["bookings", "reminded_at", "TEXT"],
     ["bookings", "seats", "INTEGER NOT NULL DEFAULT 1"], ["bookings", "partners", "TEXT NOT NULL DEFAULT ''"],
     ["bookings", "terms_version", "TEXT"], ["bookings", "agreed_at", "TEXT"], ["bookings", "paid_at", "TEXT"],
-    ["bookings", "package_id", "INTEGER"]];
+    ["bookings", "package_id", "INTEGER"], ["bookings", "phone_norm", "TEXT"], ["bookings", "partner_phones", "TEXT"],
+    ["bookings", "trial_price", "INTEGER"], ["bookings", "new_student", "INTEGER"]];
   for (const [table, col, type] of add) {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
     if (!(results || []).some((c) => c.name === col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
   }
   await env.DB.batch(Object.entries(RENAMED).map(([a, b]) => env.DB.prepare("UPDATE slots SET service = ? WHERE service = ?").bind(b, a)));
+  // 舊的預約補上統一寫法的電話，用來判斷是不是第一次上課
+  const { results: nb } = await env.DB.prepare("SELECT id, contact, partners FROM bookings WHERE phone_norm IS NULL LIMIT 1000").all();
+  if (nb && nb.length) await env.DB.batch(nb.map((b) => env.DB.prepare("UPDATE bookings SET phone_norm = ?, partner_phones = ? WHERE id = ?")
+    .bind(normPhone(b.contact), "," + parsePartners(b.partners).map((x) => normPhone(x.phone)).filter(Boolean).join(",") + ",", b.id)));
   // 登入期限縮短時，已經登入的人也照新的期限：超過 SESSION_DAYS 天的登入狀態一律縮短
   await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE expires_at > ?")
     .bind(new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString(), new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString()).run();
@@ -660,9 +665,9 @@ function mailBooked(origin, b) {
   return {
     to: b.email,
     subject: `預約完成：${b.when} ${b.service}`,
-    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.pkg ? `\n${pkgNote(b.pkg)}` : isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n加入行事曆：\nGoogle 日曆：${googleCalLink(b)}\niPhone／Outlook：${icsLink(origin, b.token)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
+    body: `${b.name} 您好，\n\n已為您預約好 ${b.when} ${atRoom(b)}${b.service}！\n${b.trial ? `\n【首次體驗】${trialPayNote(b.trial)}\n\n` : b.pkg ? `\n${pkgNote(b.pkg)}` : isOnline(b.service) ? `\n【付款】${onlinePayNote()}\n\n` : b.deposit ? `\n【訂金】${depositNote()}\n\n` : ""}${partnerLines(b)}${prepFor(b.service)}${placeLines(b)}\n\n加入行事曆：\nGoogle 日曆：${googleCalLink(b)}\niPhone／Outlook：${icsLink(origin, b.token)}\n\n期待當天見面！\n\n如需取消，請在開課前 ${CANCEL_BEFORE_HOURS} 小時以前使用這個連結：\n${link}\n開課前 ${CANCEL_BEFORE_HOURS} 小時內需要取消或改時間，請直接回覆這封信或傳訊息給我。${SIGN}`,
     teacherSubject: `新預約：${b.when} ${b.service}（${b.name}）`,
-    teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n${b.pkg ? `方案：${b.pkg.plan} 第 ${b.pkg.n} 堂，之後剩 ${b.pkg.left} 堂${b.pkg.due2 ? `（第二期 ${money(b.pkg.due2)} 還沒付）` : ""}\n` : ""}姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
+    teacherBody: `新預約\n\n課程：${b.service}\n時間：${b.when}\n教室：${b.room_name || "（未設定）"}\n人數：${1 + (b.partners || []).length} 人\n${b.trial ? `🆕 新學員：${b.trial.desc}\n${b.sameName ? "⚠️ 已經有同名的學員，付款時請確認是不是同一個人\n" : ""}` : ""}${b.healthSaved ? `已填健康問卷（內容在學員頁）：${origin}/admin/students/one?email=${encodeURIComponent(String(b.email || "").toLowerCase())}\n` : ""}${b.pkg ? `方案：${b.pkg.plan} 第 ${b.pkg.n} 堂，之後剩 ${b.pkg.left} 堂${b.pkg.due2 ? `（第二期 ${money(b.pkg.due2)} 還沒付）` : ""}\n` : ""}姓名：${b.name}\nEmail：${b.email}\n電話／LINE：${b.contact || "（未填）"}\n${(b.partners || []).length ? `同行朋友：${partnerText(b.partners)}\n` : ""}備註：${b.note || "（無）"}\n\n管理頁：${origin}/admin/booking`,
   };
 }
 function mailReminder(b) {
@@ -1016,6 +1021,105 @@ async function studentRecordAction(req, env, ctx, url) {
     return json({ ok: true });
   }
   return json({ ok: false }, 400);
+}
+
+// ---------------- 新學員：體驗價與健康問卷 ----------------
+// 老師在預約管理頁打開「開放新學員」之後才會生效（2027 年 3 月前保持關閉）。
+// 首次：這個 Email 或這支電話（包含當過一對二的朋友）沒有任何有效預約，也沒有方案。取消的預約不算。
+// 姓名只用來提醒老師「已有同名學員」，不直接擋，因為同名的人很多。
+const TRIAL_PRICES = { // 一對二是每人的價格
+  "客製一對一器械式皮拉提斯課程": 999,
+  "一對二器械式皮拉提斯課程": 699,
+  "線上墊上皮拉提斯一對一課程": 699,
+  "線上墊上皮拉提斯一對二課程": 399,
+};
+const HEALTH_CONDITIONS = ["高血壓", "心臟疾病", "糖尿病", "骨質疏鬆", "青光眼", "容易頭暈", "呼吸容易喘", "懷孕中", "產後一年內"];
+// 勾選這些狀況時，自動加到學員頁的「上課注意事項」（參考老師 Notion「教學」頁的體驗課注意事項）
+const CONDITION_CAUTIONS = {
+  "高血壓": "高血壓：不可以憋氣，姿勢轉換和倒掛要特別注意",
+  "容易頭暈": "容易頭暈：姿勢轉換要慢，起身前先停一下",
+  "呼吸容易喘": "呼吸容易喘：要留意，可能和心臟有關，必要時請學員先就醫",
+  "骨質疏鬆": "骨質疏鬆：要特別小心，避免脊椎大幅前彎和負重扭轉",
+  "青光眼": "青光眼：趴姿容易不舒服（眼壓），時間不要太長",
+  "心臟疾病": "心臟疾病：先確認醫師的運動建議，強度循序漸進",
+  "懷孕中": "懷孕中：先確認醫師的運動建議，依孕期調整動作",
+  "產後一年內": "產後一年內：留意傷口恢復、腹直肌分離與骨盆底狀況",
+};
+const newStudentsOpen = async (env) => (await getSetting(env, "new_students")) === "1";
+
+// 電話統一寫法：只留數字，+886 開頭換成 0；太短的不算電話
+function normPhone(s) {
+  let d = String(s || "").replace(/\D/g, "");
+  if (d.startsWith("886")) d = "0" + d.slice(3);
+  if (d.startsWith("00")) d = d.slice(1);
+  return d.length >= 8 ? d : "";
+}
+const isMobile = (p) => /^09\d{8}$/.test(p);
+
+// 這個人以前有沒有上過課（有效預約或方案）
+async function hasHistory(env, email, phone) {
+  email = String(email || "").trim().toLowerCase();
+  if (email) {
+    const b = await env.DB.prepare("SELECT 1 FROM bookings WHERE status = 'booked' AND (lower(email) = ? OR instr(lower(partners), ?) > 0) LIMIT 1").bind(email, `"${email}"`).first();
+    if (b) return true;
+    const p = await env.DB.prepare("SELECT 1 FROM packages WHERE lower(email) = ? LIMIT 1").bind(email).first();
+    if (p) return true;
+  }
+  if (phone) {
+    const b = await env.DB.prepare("SELECT 1 FROM bookings WHERE status = 'booked' AND (phone_norm = ? OR instr(partner_phones, ?) > 0) LIMIT 1").bind(phone, `,${phone},`).first();
+    if (b) return true;
+    const s = await env.DB.prepare("SELECT 1 FROM students WHERE phone != '' AND replace(replace(replace(phone, '-', ''), ' ', ''), '+886', '0') = ? LIMIT 1").bind(phone).first();
+    if (s) return true;
+  }
+  return false;
+}
+async function sameNameElsewhere(env, name, email) {
+  if (!name) return false;
+  const r = await env.DB.prepare("SELECT 1 FROM bookings WHERE status = 'booked' AND name = ? AND lower(email) != ? LIMIT 1").bind(name, String(email || "").toLowerCase()).first();
+  return Boolean(r);
+}
+
+// 預約時計算體驗價：每個人分開判斷（一對二兩人都看）
+async function trialFor(env, service, me, partners) {
+  const per = TRIAL_PRICES[service];
+  if (!per) return null;
+  const people = [{ name: me.name, isNew: !(await hasHistory(env, me.email, me.phone)) }];
+  for (const x of partners) people.push({ name: x.name, isNew: !(await hasHistory(env, x.email, normPhone(x.phone))) });
+  const newOnes = people.filter((x) => x.isNew);
+  if (!newOnes.length) return null;
+  const total = per * newOnes.length;
+  const others = people.filter((x) => !x.isNew).map((x) => x.name);
+  let desc;
+  if (people.length === 1) desc = `首次體驗價 ${money(per)}`;
+  else if (!others.length) desc = `首次體驗價每人 ${money(per)}，${people.length} 人共 ${money(total)}`;
+  else desc = `${newOnes.map((x) => x.name).join("、")}是第一次上課，首次體驗價 ${money(per)}；${others.join("、")}以前上過課，費用請跟老師確認`;
+  return { per, total, desc, newNames: newOnes.map((x) => x.name), others, meNew: people[0].isNew };
+}
+const trialPayNote = (t) => `${t.desc}。請於預約後 ${DEPOSIT_HOURS} 小時內至官方 LINE（${LINE_URL}）取得付款資訊並付清，再於 LINE 回傳後五碼或截圖。`;
+
+// 健康問卷：存進學員頁的健康狀況、目標，勾選的狀況自動加到注意事項
+function cleanQuestionnaire(h) {
+  if (!h || typeof h !== "object") return null;
+  const t = (v, n = 300) => String(v || "").replace(/\r\n?/g, "\n").trim().slice(0, n);
+  const conds = (Array.isArray(h.conditions) ? h.conditions : []).map(String).filter((c) => HEALTH_CONDITIONS.includes(c));
+  return { pain: t(h.pain), injury: t(h.injury), conditions: conds, conditionOther: t(h.conditionOther, 100), meds: t(h.meds), doctor: t(h.doctor),
+    lifestyle: t(h.lifestyle, 30), exercise: t(h.exercise), goals: t(h.goals) };
+}
+async function saveQuestionnaire(env, email, name, phone, q) {
+  const today = ymd(twNow().slice(0, 10));
+  const conds = [...q.conditions, q.conditionOther].filter(Boolean);
+  const health = [`【健康問卷 ${today}】`, `目前疼痛：${q.pain || "無"}`, `受傷或手術：${q.injury || "無"}`, `身體狀況：${conds.join("、") || "無"}`,
+    `用藥：${q.meds || "無"}`, `醫師叮嚀：${q.doctor || "無"}`, `生活型態：${q.lifestyle || "未填"}`, `運動經驗：${q.exercise || "未填"}`].join("\n");
+  const cautions = q.conditions.map((c) => CONDITION_CAUTIONS[c]).filter(Boolean).join("\n");
+  const old = (await env.DB.prepare("SELECT * FROM students WHERE email = ?").bind(email).first()) || {};
+  const join = (a, b) => [a, b].filter(Boolean).join("\n\n");
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO students (email, name, phone, birthday, goals, health, cautions, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET name = CASE WHEN students.name = '' THEN excluded.name ELSE students.name END,
+       phone = CASE WHEN students.phone = '' THEN excluded.phone ELSE students.phone END,
+       goals = excluded.goals, health = excluded.health, cautions = excluded.cautions, updated_at = excluded.updated_at`
+  ).bind(email, name, phone, join(old.goals, q.goals), join(old.health, health), join(old.cautions, cautions), now, now).run();
 }
 
 // ---------------- 行事曆 ----------------
@@ -1599,8 +1703,11 @@ async function logout(req, env, url) {
 
 async function me(req, env) {
   const u = await currentUser(req, env);
+  if (env.DB) await init(env);
+  const open = env.DB ? await newStudentsOpen(env) : false;
   return json({
     user: u ? { name: u.name, email: u.email, phone: u.phone } : null,
+    newOpen: open, newStudent: Boolean(open && u && !(await hasHistory(env, u.email, ""))), trialPrices: open ? TRIAL_PRICES : {},
     google: googleOn(env), emailLogin: mailOn(env), turnstileSiteKey: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY || "" : "",
   }, 200, { "cache-control": "no-store" });
 }
@@ -1684,6 +1791,17 @@ async function book(req, env, ctx, url, user) {
     partners = partners.map((x) => (x.email ? x : { name: x.name, phone: x.phone }));
   }
   const seats = 1 + partners.length;
+  // 開放新學員時：第一次預約要填完整姓名、手機和健康問卷
+  const open = await newStudentsOpen(env);
+  const myPhone = normPhone(contact);
+  const emailNew = open && !(await hasHistory(env, email, ""));
+  const health = cleanQuestionnaire(d.health);
+  if (emailNew) {
+    if (name.length < 2) return json({ ok: false, error: "第一次預約，請填寫完整姓名" }, 400);
+    if (!isMobile(myPhone)) return json({ ok: false, error: "第一次預約，請填寫手機號碼（例如 0912345678），方便老師聯絡你" }, 400);
+    if (!health) return json({ ok: false, error: "第一次預約，請填寫健康問卷" }, 400);
+  }
+  const trial = open ? await trialFor(env, slot.service, { name, email, phone: myPhone }, partners) : null;
   const since = new Date(Date.now() - 86400 * 1000).toISOString();
   const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND created_at > ?").bind(user.id, since).first();
   if (recent && recent.n >= 10) return json({ ok: false, error: "今天預約太多次了，請直接傳訊息給老師" }, 429);
@@ -1709,13 +1827,17 @@ async function book(req, env, ctx, url, user) {
   const s = await env.DB.prepare(`SELECT s.service, s.starts_at, s.minutes, ${ROOM_COLS} FROM slots s ${ROOM_JOIN} WHERE s.id = ?`).bind(slotId).first();
   const when = zhWhen(s.starts_at, s.minutes);
   const bookingId = (r.meta && r.meta.last_row_id) || ((await env.DB.prepare("SELECT id FROM bookings WHERE token = ?").bind(token).first()) || {}).id;
-  const pkg = bookingId ? await linkPackage(env, bookingId, email, s.service, s.starts_at) : null; // 有方案的話，這堂算進方案堂數
-  const deposit = Boolean(await depositSince(env)) && !isOnline(s.service) && !pkg;
-  notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit, pkg });
+  const pkg = bookingId && !trial ? await linkPackage(env, bookingId, email, s.service, s.starts_at) : null; // 有方案的話，這堂算進方案堂數
+  if (bookingId) await env.DB.prepare("UPDATE bookings SET phone_norm = ?, partner_phones = ?, trial_price = ?, new_student = ? WHERE id = ?")
+    .bind(myPhone, "," + partners.map((x) => normPhone(x.phone)).filter(Boolean).join(",") + ",", trial ? trial.total : null, trial && trial.meNew ? 1 : 0, bookingId).run();
+  if (health) await saveQuestionnaire(env, email, name, myPhone, health);
+  const sameName = Boolean(trial && trial.meNew && (await sameNameElsewhere(env, name, email)));
+  const deposit = Boolean(await depositSince(env)) && !isOnline(s.service) && !pkg && !trial;
+  notify(env, ctx, "booked", url.origin, { ...s, token, when, name, email, contact, note, partners, deposit, pkg, trial, sameName, healthSaved: Boolean(health) });
   calSync(env, ctx, "create", { ...s, id: bookingId, name, email, contact, note, partners, pkg }); // 老師的日曆
   return json({ ok: true, service: s.service, when, email, mail: mailOn(env), prep: prepFor(s.service), pkg: pkgNote(pkg).trim(),
     calGoogle: googleCalLink(s), calIcs: icsLink(url.origin, token),
-    deposit: pkg ? "" : isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
+    deposit: trial ? trialPayNote(trial) : pkg ? "" : isOnline(s.service) ? onlinePayNote() : deposit ? depositNote() : "", payLabel: trial ? "首次體驗：" : isOnline(s.service) ? "付款：" : "訂金：", lineUrl: LINE_URL, partners: partners.map((x) => x.name), friendMail: partners.length > 0 && partners.every((x) => x.email) && mailOn(env),
     room: s.room_name || "", roomAddress: s.room_address || "", roomUrl: s.room_url || "" });
 }
 
@@ -1765,7 +1887,7 @@ async function bookingAdminPage(env, url) {
   const bySlot = {};
   if (ids.length) {
     const { results: bs } = await env.DB.prepare(
-      `SELECT id, slot_id, name, email, contact, note, status, created_at, seats, partners, paid_at, package_id FROM bookings WHERE slot_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`
+      `SELECT id, slot_id, name, email, contact, note, status, created_at, seats, partners, paid_at, package_id, trial_price, new_student FROM bookings WHERE slot_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`
     ).bind(...ids).all();
     for (const b of bs || []) (bySlot[b.slot_id] ||= []).push(b);
   }
@@ -1802,7 +1924,7 @@ async function bookingAdminPage(env, url) {
     const head = s.starts_at.slice(0, 10) !== lastDate ? `<h2 class="day">${esc(zhWhen(s.starts_at, s.minutes).split("）")[0])}）</h2>` : "";
     lastDate = s.starts_at.slice(0, 10);
     const people = bs.map((b) => `<li class="b-${b.status}"><div><b>${b.email ? studentLink(b.email, b.name) : esc(b.name)}</b>${(b.seats || 1) > 1 ? `（${b.seats} 人）` : ""}　<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.contact ? "　" + esc(b.contact) : ""}${b.status === "cancelled" ? '　<span class="x">已取消</span>' : ""}
-${parsePartners(b.partners).map((x) => `<div class="note">朋友：${esc(x.name)}　${esc(x.phone)}${x.email ? "　" + esc(x.email) : ""}</div>`).join("")}${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}${payInfo(b, isOnline(s.service))}</div>${b.status === "booked" ? `<button class="del" data-a="cancel-booking" data-id="${b.id}">取消</button>` : ""}</li>`).join("");
+${parsePartners(b.partners).map((x) => `<div class="note">朋友：${esc(x.name)}　${esc(x.phone)}${x.email ? "　" + esc(x.email) : ""}</div>`).join("")}${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}${b.trial_price && b.status === "booked" ? `<div class="pay due">🎁 首次體驗價 ${money(b.trial_price)}${b.new_student ? "・新學員" : ""}</div>` : ""}${payInfo(b, isOnline(s.service))}</div>${b.status === "booked" ? `<button class="del" data-a="cancel-booking" data-id="${b.id}">取消</button>` : ""}</li>`).join("");
     const full = taken >= s.capacity;
     const state = s.status === "closed" ? '<span class="tag closed">已關閉</span>' : full ? '<span class="tag full">額滿</span>' : '<span class="tag">開放中</span>';
     const toggle = s.status === "closed"
@@ -1836,6 +1958,9 @@ ${rooms.map(roomForm).join("")}<h3>新增教室</h3>${roomForm(null)}</details>`
   const depositBox = since
     ? `<div class="dep on"><div><b>訂金制度：開啟中</b><p>預約後 ${DEPOSIT_HOURS} 小時內沒有被標記「已付訂金」的預約，會自動取消並寄信通知學員。確認信會附上付款說明。</p></div><button data-a="deposit-off" data-id="0">關閉</button></div>`
     : `<div class="dep"><div><b>訂金制度：關閉中</b><p>開啟後，新預約的確認信會附上 LINE 付款說明（訂金 ${DEPOSIT_AMOUNT} 元），你在下面的預約旁按「標記已付訂金」；${DEPOSIT_HOURS} 小時內沒標記的會自動取消。開啟前的預約不受影響。</p></div><button class="go" data-a="deposit-on" data-id="0">開啟</button></div>`;
+  const newBox = (await newStudentsOpen(env))
+    ? `<div class="dep on"><div><b>開放新學員：開啟中</b><p>第一次預約的人要填完整姓名、手機和健康問卷，並自動套用首次體驗價（一對一 ${money(TRIAL_PRICES["客製一對一器械式皮拉提斯課程"])}、一對二每人 ${money(TRIAL_PRICES["一對二器械式皮拉提斯課程"])}、線上一對一 ${money(TRIAL_PRICES["線上墊上皮拉提斯一對一課程"])}、線上一對二每人 ${money(TRIAL_PRICES["線上墊上皮拉提斯一對二課程"])}），預約後 ${DEPOSIT_HOURS} 小時內付清。</p></div><button data-a="newstu-off" data-id="0">關閉</button></div>`
+    : `<div class="dep"><div><b>開放新學員：關閉中</b><p>開啟後，第一次預約的人要填健康問卷，並自動套用首次體驗價。2027 年 3 月開放新學員時再打開。</p></div><button class="go" data-a="newstu-on" data-id="0">開啟</button></div>`;
   const html = `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>預約管理</title>
 <style>body{margin:0;background:#FAF4F1;color:#554F49;font:16px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}main{max-width:680px;margin:0 auto;padding:24px 16px 60px}${NAV_CSS}h1{font-size:22px;margin:0 0 4px}.hint{color:#736861;font-size:14px;margin:0 0 20px}.warn{background:#FCEBDD;border-radius:12px;padding:8px 14px;font-size:14px;margin:0 0 8px}
 form.add{background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:16px 18px;margin:0 0 24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form.add h2{grid-column:1/-1;font-size:17px;margin:0}form.add label{display:grid;gap:4px;font-size:14px;color:#736861}form.add .full{grid-column:1/-1}
@@ -1851,7 +1976,7 @@ ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;justify-content:spac
 details.rooms{margin-top:36px;background:#fff;border:1px solid #EBD7D9;border-radius:16px;padding:14px 18px}details.rooms summary{cursor:pointer;font-weight:500}details.rooms h3{font-size:15px;margin:18px 0 6px}
 .room-f{display:grid;gap:8px;padding:12px 0;border-top:1px dashed #EBD7D9}.room-f label{display:grid;gap:4px;font-size:14px;color:#736861}
 @media (max-width:520px){form.add{grid-template-columns:1fr}}</style></head>
-<body><main>${ADMIN_NAV("bk")}<h1>學員預約管理</h1><p class="hint">在這裡開放時段，學員登入後就能在 <a href="/booking/">/booking/</a> 頁面選時段（這個網址沒有放在網站選單上，請自己傳給學員），預約和取消都會寄信通知學員和你。開課前 ${BOOK_BEFORE_HOURS} 小時停止線上預約，${CANCEL_BEFORE_HOURS} 小時內學員不能自行取消。</p>${mailHint}${depositBox}
+<body><main>${ADMIN_NAV("bk")}<h1>學員預約管理</h1><p class="hint">在這裡開放時段，學員登入後就能在 <a href="/booking/">/booking/</a> 頁面選時段（這個網址沒有放在網站選單上，請自己傳給學員），預約和取消都會寄信通知學員和你。開課前 ${BOOK_BEFORE_HOURS} 小時停止線上預約，${CANCEL_BEFORE_HOURS} 小時內學員不能自行取消。</p>${mailHint}${depositBox}${newBox}
 <form class="add" id="add"><h2>新增時段</h2>
 <label class="full">服務<select name="service">${svcOpts}</select></label>
 ${roomField}
@@ -1874,6 +1999,8 @@ document.querySelectorAll(".room-f").forEach(rf=>rf.addEventListener("submit",as
 await send({action:rf.dataset.id?"room-save":"room-add",id:Number(rf.dataset.id)||0,name:rf.name.value,address:rf.address.value,url:rf.url.value});b.disabled=false}));
 document.addEventListener("click",async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const a=b.dataset.a;
 if(a==="deposit-on"&&!confirm("開啟訂金制度後，從現在起的新預約都要在 24 小時內被標記「已付訂金」，否則會自動取消。確定開啟嗎？"))return;
+if(a==="newstu-on"&&!confirm("開啟後，第一次預約的人要填健康問卷，並自動套用首次體驗價。確定開放新學員嗎？"))return;
+if(a==="newstu-off"&&!confirm("關閉後，不會再出現健康問卷和體驗價。確定嗎？"))return;
 if(a==="deposit-off"&&!confirm("關閉後，不會再自動取消未付訂金的預約，確認信也不會附付款說明。確定關閉嗎？"))return;
 if(a==="room-delete"&&!confirm("確定要刪除這間教室嗎？已經開的時段會變成沒有地點，學員收到的信也不會有地址。"))return;
 if(a==="delete"&&!confirm(Number(b.dataset.n)>0?"這個時段還有學員預約，刪除後會寄取消通知給這些學員，預約紀錄也會一起刪掉。確定嗎？":"確定要刪除這個時段嗎？"))return;
@@ -1933,6 +2060,7 @@ async function bookingAdminAction(req, env, ctx, url) {
   }
   if (d.action === "deposit-on") { if (!(await depositSince(env))) await setSetting(env, "deposit_since", new Date().toISOString()); return json({ ok: true }); }
   if (d.action === "deposit-off") { await setSetting(env, "deposit_since", ""); return json({ ok: true }); }
+  if (d.action === "newstu-on" || d.action === "newstu-off") { await setSetting(env, "new_students", d.action === "newstu-on" ? "1" : ""); return json({ ok: true }); }
   const id = Number(d.id);
   if (!Number.isInteger(id)) return json({ ok: false }, 400);
   if (d.action === "paid") await env.DB.prepare("UPDATE bookings SET paid_at = ? WHERE id = ?").bind(new Date().toISOString(), id).run();
