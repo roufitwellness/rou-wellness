@@ -2098,6 +2098,21 @@ export default {
     else ctx.waitUntil(cancelUnpaid(env, ctx).then(() => promoteAll(env, ctx))); // 每小時：檢查訂金，再看候補有沒有位子
   },
   async fetch(req, env, ctx) {
+    return withSecurityHeaders(await route(req, env, ctx));
+  },
+};
+
+// 每個回應都加上安全標頭：不准被別的網站用 iframe 嵌入（防止騙點擊管理頁的按鈕）、瀏覽器不要猜檔案類型
+function withSecurityHeaders(res) {
+  const r = new Response(res.body, res);
+  r.headers.set("x-frame-options", "DENY");
+  r.headers.set("x-content-type-options", "nosniff");
+  if (!r.headers.has("referrer-policy")) r.headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if ((r.headers.get("content-type") || "").includes("text/html")) r.headers.set("content-security-policy", "frame-ancestors 'none'");
+  return r;
+}
+
+async function route(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
@@ -2180,5 +2195,4 @@ export default {
     }
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response("Not found", { status: 404 });
-  },
-};
+}
