@@ -512,6 +512,7 @@ ${dayBox(today, "今天的課")}${dayBox(tomorrow, "明天的課")}
 <section class="card"><p class="stat">接下來 7 天共有<b>${upcoming}</b>筆預約</p><a class="more" href="/admin/booking">看全部時段、開新時段 →</a></section>
 ${preview ? `<section class="card"><h2>最新留言</h2><ul>${preview}</ul><a class="more" href="/admin/comments">到留言管理 →</a></section>` : ""}
 <section class="card"><h2>學員<small>${students.length} 位</small></h2>${students.length ? `<ul class="stl">${students.map((x) => `<li>${studentLink(x.email, x.name || x.email)}<span class="ppl">${x.next ? `下一堂 ${esc(shortWhen(x.next))}` : "沒有預約"}${x.left !== null ? `・方案剩 ${x.left} 堂` : ""}</span></li>`).join("")}</ul>` : '<p class="none" style="margin:0">還沒有學員。</p>'}<a class="more" href="/admin/students">看學員名單、上課紀錄 →</a></section>
+<section class="card"><h2>資料備份</h2><p class="stat" style="font-size:14px;color:#736861">下載一個 Excel 檔，裡面有學員、上課紀錄、預約、方案、候補和學員回饋。建議每個月下載一次，存在安全的地方：檔案裡有學員的健康資料，不要傳給別人。</p><a class="more" href="/admin/export">⬇ 下載資料備份（Excel）</a></section>
 <section class="card"><h2>常用連結</h2><div class="links"><a href="/booking/" target="_blank">學員預約頁（傳給學員）</a><a href="/" target="_blank">網站首頁</a><a href="/posts/" target="_blank">全部文章</a></div></section>
 </main></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -1279,6 +1280,109 @@ ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
 <p class="sub">全部不需要器材，鋪一張瑜伽墊或地毯就可以做。慢慢做、配合呼吸，比做很多下更重要。</p>
 ${cards}
 <div class="safe">練習時有任何疼痛、麻、頭暈，或原本的不舒服變嚴重，請先停下來，下次上課跟我說。這份練習單是依照你的上課狀況安排的，請不要轉傳給別人照著做。</div>`);
+}
+
+// ---------------- 資料備份（下載 Excel）----------------
+// 管理頁一鍵下載 .xlsx：學員、上課紀錄、預約、方案、方案調整、候補、學員回饋。檔案裡有健康資料，請存在安全的地方。
+// Worker 裡沒有 Excel 套件，所以自己組 xlsx（其實就是幾個 XML 檔打包成 zip，不壓縮）。
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipStore(files) { // files: [{ name, data: Uint8Array }]
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((n, a) => n + a.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(e.buffer)];
+  const out = new Uint8Array(all.reduce((n, a) => n + a.length, 0));
+  let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
+}
+const xmlEsc = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const colName = (i) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+function sheetXml(header, rows) {
+  const cell = (v, r, c, bold) => {
+    const ref = colName(c) + r;
+    if (v === null || v === undefined || v === "") return "";
+    if (typeof v === "number" && isFinite(v)) return `<c r="${ref}"${bold ? ' s="1"' : ""}><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ""}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+  };
+  const lines = [header, ...rows].map((row, i) => `<row r="${i + 1}">${row.map((v, c) => cell(v, i + 1, c, i === 0)).join("")}</row>`);
+  // 欄寬依內容自動調整（中文字算兩格），最寬 60
+  const w = (v) => { let n = 0; for (const ch of String(v ?? "").split("\n")[0]) n += ch.charCodeAt(0) > 255 ? 2 : 1; return n; };
+  const cols = header.map((h, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(60, Math.max(8, ...[header, ...rows].map((r) => w(r[i]))) + 2)}" customWidth="1"/>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${lines.join("")}</sheetData></worksheet>`;
+}
+function buildXlsx(sheets) { // sheets: [{ name, header, rows }]
+  const enc = new TextEncoder();
+  const files = [
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.header, s.rows)]),
+  ];
+  return zipStore(files.map(([name, xml]) => ({ name, data: enc.encode(xml) })));
+}
+
+const isoTw = (iso) => (iso ? new Date(Date.parse(iso) + 8 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ") : "");
+async function backupExport(env) {
+  await init(env);
+  const all = async (q) => (await env.DB.prepare(q).all()).results || [];
+  const students = await all("SELECT * FROM students ORDER BY name, email");
+  const notes = await all("SELECT * FROM student_notes ORDER BY date, id");
+  const bookings = await all(`SELECT b.*, s.service, s.starts_at, s.minutes, r.name AS room FROM bookings b JOIN slots s ON s.id = b.slot_id ${ROOM_JOIN} ORDER BY s.starts_at, b.id`);
+  const pkgs = await all("SELECT * FROM packages ORDER BY status, expires_on, id");
+  const pst = await packageStats(env, pkgs);
+  const adj = await all("SELECT a.*, p.name, p.email FROM package_adjust a LEFT JOIN packages p ON p.id = a.package_id ORDER BY a.id");
+  const wl = await all("SELECT w.*, s.service, s.starts_at, s.minutes FROM waitlist w JOIN slots s ON s.id = w.slot_id ORDER BY s.starts_at, w.id");
+  const fb = await all("SELECT * FROM feedback ORDER BY id");
+  const KIND = { class: "上課紀錄", assess: "體態評估", homework: "回家練習" };
+  const STATUS = { booked: "已預約", cancelled: "已取消" };
+  const WSTATUS = { waiting: "等待中", offered: "已通知", booked: "已預約", expired: "保留過期", left: "已退出" };
+  const noteText = (n) => {
+    const d = parseData(n.data);
+    if (n.kind === "homework") return [(d.items || []).map((it) => `${(EX_BY_ID[it.id] || {}).name || it.id}（${it.dose || ""}）`).join("\n"), d.note ? `給學員的話：${d.note}` : ""].filter(Boolean).join("\n");
+    const fields = n.kind === "assess" ? ASSESS_FIELDS : CLASS_FIELDS;
+    return fields.filter(([f]) => d[f]).map(([f, label]) => `${label.replace(/（.*$/, "")}：${d[f]}`).join("\n");
+  };
+  const sheets = [
+    { name: "學員", header: ["Email", "姓名", "電話", "生日", "目標", "健康狀況", "上課注意事項", "建立時間", "更新時間"],
+      rows: students.map((s) => [s.email, s.name, s.phone, s.birthday, s.goals, s.health, s.cautions, isoTw(s.created_at), isoTw(s.updated_at)]) },
+    { name: "上課紀錄與評估", header: ["日期", "Email", "類型", "內容"],
+      rows: notes.map((n) => [n.date, n.email, KIND[n.kind] || n.kind, noteText(n)]) },
+    { name: "預約", header: ["上課時間", "分鐘", "課程", "教室", "狀態", "姓名", "Email", "電話", "人數", "同行朋友", "學員備註", "付款標記", "方案編號", "首次體驗價", "預約時間", "取消時間"],
+      rows: bookings.map((b) => [b.starts_at, b.minutes, b.service, b.room || "", STATUS[b.status] || b.status, b.name, b.email, b.contact, b.seats || 1, partnerText(parsePartners(b.partners)), b.note, isoTw(b.paid_at), b.package_id || "", b.trial_price || "", isoTw(b.created_at), isoTw(b.cancelled_at)]) },
+    { name: "方案", header: ["編號", "姓名", "Email", "方案", "總堂數", "已上", "已預約", "剩餘", "總金額", "付款方式", "第一期付款", "第二期付款", "開始", "到期", "狀態", "備註"],
+      rows: pkgs.map((p) => [p.id, p.name, p.email, p.plan, p.total, pst[p.id].used, pst[p.id].future, pst[p.id].left, p.price, p.installments === 2 ? "分兩期" : "一次付清", isoTw(p.paid1_at), p.installments === 2 ? isoTw(p.paid2_at) : "", p.starts_on, p.expires_on, p.status === "active" ? "使用中" : "已結束", p.note]) },
+    { name: "方案調整", header: ["方案編號", "姓名", "Email", "調整", "原因", "時間"],
+      rows: adj.map((a) => [a.package_id, a.name || "", a.email || "", a.delta > 0 ? "扣一堂" : "補回一堂", a.note, isoTw(a.created_at)]) },
+    { name: "候補", header: ["上課時間", "課程", "姓名", "Email", "人數", "狀態", "加入時間", "通知時間", "保留到"],
+      rows: wl.map((w) => [w.starts_at, w.service, w.name, w.email, w.seats, WSTATUS[w.status] || w.status, isoTw(w.created_at), isoTw(w.offered_at), isoTw(w.offer_expires_at)]) },
+    { name: "學員回饋", header: ["時間", "稱呼", "內容", "狀態"],
+      rows: fb.map((f) => [isoTw(f.created_at), f.name, f.message, LABEL[f.status] || f.status]) },
+  ];
+  const file = buildXlsx(sheets);
+  const day = twNow().slice(0, 10).replace(/-/g, "");
+  return new Response(file, { headers: {
+    "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content-disposition": `attachment; filename="rou-wellness-backup-${day}.xlsx"`,
+    "cache-control": "no-store", "x-robots-tag": "noindex",
+  } });
 }
 
 // ---------------- 堂數卡（包堂方案）----------------
@@ -2181,6 +2285,12 @@ async function route(req, env, ctx) {
         if (!env.DB) return new Response("資料庫還沒有連上。", { status: 503 });
         if (p === "/admin/booking/action") return req.method === "POST" ? await bookingAdminAction(req, env, ctx, url) : json({ ok: false }, 405);
         return await bookingAdminPage(env, url);
+      }
+      if (p === "/admin/export") {
+        const a = await adminGate(req, env);
+        if (a !== true) return a;
+        if (!env.DB) return new Response("資料庫還沒有連上。", { status: 503 });
+        return await backupExport(env);
       }
       if (p === "/admin" || p === "/admin/" || p === "/admin/feedback" || p === "/admin/feedback/" || p === "/admin/action") {
         const a = await adminGate(req, env);
