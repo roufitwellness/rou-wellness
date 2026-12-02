@@ -598,6 +598,8 @@ def main():
         sm.append(f"<url><loc>{SITE_URL}{path}</loc>" + (f"<lastmod>{d}</lastmod>" if d else "") + "</url>")
     sm.append("</urlset>")
     write("sitemap.xml", "\n".join(sm) + "\n")
+    # 靜態網頁的安全標頭（Cloudflare 讀 _headers）：不准被別的網站用 iframe 嵌入、瀏覽器不要猜檔案類型
+    write("_headers", "/*\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n")
     print(f"完成：{len(posts)} 篇文章，輸出到 {OUT}")
 
