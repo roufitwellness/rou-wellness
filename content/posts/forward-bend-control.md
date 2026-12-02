@@ -3,6 +3,7 @@ date: 2026-11-23
 slug: forward-bend-control
 category: 運動觀念
 image: cover-forward-bend.jpg
+related: pelvic-neutral-and-imprint, first-pilates-5-things
 description: 前彎下不去，不一定是大腿後側太緊。從脊椎分節活動、核心穩定到髖鉸鏈，聊聊為什麼「可控制的活動度」比硬拉的柔軟度更重要。
 ---
 「老師，我腿後面好緊，前彎都摸不到地板。」這是很多學員第一次上課時會說的話。

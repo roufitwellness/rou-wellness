@@ -250,7 +250,7 @@ def card(p):
     thumb = img(p["image"], p["title"]) if has_img(p.get("image")) else f'<span class="thumb-ph">{esc(p.get("category", ""))}</span>'
     ser = f'<span class="ser">{esc(p["series"])} EP{esc(p["episode"])}</span>' if p.get("series") and p.get("episode") else ""
     return (
-        f'<a class="card" href="/posts/{p["slug"]}/"><div class="thumb" style="{cat_style(c)}">{thumb}</div>'
+        f'<a class="card" href="/posts/{p["slug"]}/" data-slug="{esc(p["slug"])}"><div class="thumb" style="{cat_style(c)}">{thumb}</div>'
         f'<div class="tags">{chip(c, link=False)}{ser}</div>'
         f'<div class="meta">{zh_date(p["date"])}</div><h3>{esc(p["title"])}</h3>'
         f'<p>{esc(p["description"])}</p><span class="more">閱讀全文 →</span></a>'
@@ -345,6 +345,52 @@ def plain(md):
     return re.sub(r"\s*\n\s*", " ", t.replace("**", "")).strip()
 
 
+def search_text(p):
+    """搜尋用的全文：標題、說明、分類、系列和內文（去掉 Markdown 符號），一律小寫。"""
+    body = re.sub(r"^#+\s*|^[-*]\s+|^\d+\.\s+", "", p["body"], flags=re.M)
+    body = re.sub(r"https?://\S+", " ", plain(body))
+    return " ".join([p["title"], p["description"], p.get("category", ""), p.get("series", ""), body]).lower()
+
+
+STOP_BIGRAMS = set("什麼 怎麼 一個 可以 我們 你的 自己 這篇 這個 如果 時候 還是 就是 比較 常見 為什麼 不是 不要 一下 知道 需要 整理 文章".split())
+
+
+def bigrams(text):
+    """中文兩字詞組，用來判斷兩篇文章主題像不像。"""
+    out = set()
+    for run in re.findall(r"[\u4e00-\u9fff]+", text):
+        out.update(run[i:i + 2] for i in range(len(run) - 1))
+    return out - STOP_BIGRAMS
+
+
+def related_posts(p, posts, n=3):
+    """相關文章：同系列最優先，再來是同分類和標題、說明裡共同的詞，分數一樣時新的文章在前。
+    文章檔也可以手動指定：related: slug1, slug2"""
+    manual = [x.strip() for x in p.get("related", "").split(",") if x.strip()]
+    by_slug = {o["slug"]: o for o in posts}
+    picked = [by_slug[x] for x in manual if x in by_slug and x != p["slug"]]
+    mine = bigrams(p["title"] + p["description"])
+    scored = []
+    for o in posts:
+        if o["slug"] == p["slug"] or o in picked:
+            continue
+        score = 0
+        if p.get("series") and o.get("series") == p.get("series"):
+            score += 6
+        if o.get("category") == p.get("category"):
+            score += 3
+        score += min(4, len(mine & bigrams(o["title"] + o["description"])))
+        scored.append((score, o["date"], o))
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return (picked + [o for _, _, o in scored])[:n]
+
+
+def search_form(value_attr=""):
+    return ('<form class="search" role="search" action="/posts/" method="get">'
+            '<input type="search" name="q" id="post-search" placeholder="搜尋文章，例如：膝蓋、呼吸、蛋白質" aria-label="搜尋文章" autocomplete="off" enterkeyhint="search">'
+            '<button type="submit" class="btn">搜尋</button></form>')
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -354,6 +400,7 @@ def main():
     shutil.copy(ROOT / "assets" / "feedback.js", OUT / "feedback.js")
     shutil.copy(ROOT / "assets" / "booking.js", OUT / "booking.js")
     shutil.copy(ROOT / "assets" / "post.js", OUT / "post.js")
+    shutil.copy(ROOT / "assets" / "search.js", OUT / "search.js")
     copy_images()
 
     # 文章檔加一行「draft: true」就是草稿：不會出現在網站上，拿掉那一行才會發布
@@ -393,6 +440,7 @@ def main():
   {filter_bar()}
   <div class="cards">{"".join(card(p) for p in posts[:4])}</div>
   <p class="all"><a href="/posts/">看全部文章 →</a></p>
+  {search_form()}
 </section>
 <section class="sec" id="services">
   <h2>服務項目</h2><div class="sub">SERVICES</div>
@@ -419,8 +467,10 @@ def main():
     write("index.html", page(SITE_NAME, HOME_DESC, "/", home, ld=[person, website], full_title=HOME_TITLE))
 
     # 文章列表
+    series_links = "".join(f'<a href="/series/{s["slug"]}/">{esc(s["name"])}</a>' for s in SERIES if any(p.get("series") == s["name"] for p in posts))
+    series_line = f'<p class="series-line"><span>系列文章：</span>{series_links}</p>' if series_links else ""
     write("posts/index.html", page("全部文章", "重訓、皮拉提斯、營養、代謝健康與復健相關知識，所有文章列表。", "/posts/",
-          f'<section class="sec first"><h1 class="page-title">全部文章</h1>{filter_bar()}<div class="cards">{"".join(card(p) for p in posts)}</div></section>',
+          f'<section class="sec first"><h1 class="page-title">全部文章</h1>{search_form()}<p id="search-msg" class="lead search-msg" role="status" hidden></p>{filter_bar()}{series_line}<div class="cards" id="post-cards">{"".join(card(p) for p in posts)}</div></section><script src="{v("search.js")}" defer></script>',
           ld=crumbs(("全部文章", "/posts/"))))
 
     # 分類頁
@@ -442,15 +492,30 @@ def main():
 
     # 文章清單（給 worker 確認留言和按讚的文章存在，也用在留言管理頁顯示標題）
     write("posts.json", json.dumps({p["slug"]: p["title"] for p in posts}, ensure_ascii=False))
+    # 文章搜尋用的全文索引（全部文章頁的搜尋框會讀）
+    write("search-index.json", json.dumps({p["slug"]: search_text(p) for p in posts}, ensure_ascii=False))
 
     # 單篇文章
     for p in posts:
-        others = [o for o in posts if o["slug"] != p["slug"]][:2]
-        more = f'<section class="sec"><h2>更多文章</h2><div class="cards">{"".join(card(o) for o in others)}</div></section>' if others else ""
+        others = related_posts(p, posts)
+        more = f'<section class="sec"><h2>你可能也會想看</h2><div class="cards">{"".join(card(o) for o in others)}</div></section>' if others else ""
         cover = f'<div class="cover">{img(p["image"], p["title"], eager=True)}</div>' if has_img(p.get("image")) else ""
         c = cat_by_name(p.get("category"))
         ser = next((s for s in SERIES if s["name"] == p.get("series")), None)
         ser_html = f'<a class="ser" href="/series/{ser["slug"]}/">{esc(ser["name"])} EP{esc(p.get("episode", ""))}</a>' if ser else ""
+        # 系列文章：列出這個系列的每一集，加上上一集／下一集
+        series_box = ""
+        if ser:
+            eps = sorted([o for o in posts if o.get("series") == ser["name"]], key=lambda o: int(o.get("episode") or 0))
+            if len(eps) > 1:
+                i = next(k for k, o in enumerate(eps) if o["slug"] == p["slug"])
+                items = "".join(
+                    f'<li class="on"><span>EP{esc(o.get("episode", ""))}</span><div>{esc(o["title"])}<small>（這一篇）</small></div></li>' if o["slug"] == p["slug"]
+                    else f'<li><span>EP{esc(o.get("episode", ""))}</span><div><a href="/posts/{o["slug"]}/">{esc(o["title"])}</a></div></li>' for o in eps)
+                prev_a = f'<a href="/posts/{eps[i - 1]["slug"]}/">← 上一集</a>' if i > 0 else "<span></span>"
+                next_a = f'<a href="/posts/{eps[i + 1]["slug"]}/">下一集 →</a>' if i < len(eps) - 1 else "<span></span>"
+                series_box = (f'<aside class="series-box" aria-label="{esc(ser["name"])}"><p class="series-head"><a href="/series/{ser["slug"]}/">{esc(ser["name"])}</a>'
+                              f'<span>共 {len(eps)} 集</span></p><ol>{items}</ol><div class="series-nav">{prev_a}{next_a}</div></aside>')
         main_html = f"""<article class="post">
   <p class="crumb"><a href="/posts/">← 全部文章</a></p>
   <div class="tags">{chip(c)}{ser_html}</div>
@@ -460,6 +525,7 @@ def main():
   <div class="prose">
 {md_to_html(p["body"])}
   </div>
+{series_box}
 {engage(p)}
 </article>
 {more}"""
