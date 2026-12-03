@@ -3,6 +3,7 @@ date: 2026-11-20
 slug: pregnancy-exercise
 category: 運動觀念
 image: cover-pregnancy-exercise.jpg
+related: pilates-breathing, pelvic-neutral-and-imprint
 description: 沒有醫療上的禁忌時，孕期運動是安全而且推薦的。整理孕期 5 個身體變化與運動調整、各階段的練習重點，以及遇到哪些狀況要立刻停止。
 ---
 「懷孕了，還可以運動嗎？」

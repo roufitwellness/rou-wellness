@@ -5,6 +5,7 @@ category: 重訓動作要點
 series: 下肢蹲系列
 episode: 1
 image: cover-squat.png
+related: goblet-squat-key-points, knee-osteoarthritis-myths
 description: 徒手深蹲是下肢訓練的基礎動作。這篇整理站姿、下蹲、起身的 5 個重點，以及屁股眨眼、膝蓋內夾等常見狀況和注意事項。
 ---
 深蹲看起來簡單，真的做起來，常會遇到膝蓋不太舒服、下背有點緊，或是不確定自己做得對不對。這很常見，不用擔心。

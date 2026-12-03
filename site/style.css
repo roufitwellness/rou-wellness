@@ -283,3 +283,27 @@ a.ser:hover{color:var(--accent);text-decoration:underline}
 .bk-chk{display:flex!important;align-items:center;gap:6px;font-size:15px}
 .bk-chk input{width:auto;margin:0}
 .bk-trial{color:var(--accent);font-weight:500}
+
+/* 文章搜尋 */
+.search{display:flex;gap:8px;margin:18px 0 6px;max-width:34rem}
+.search input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 18px}
+.search input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.search .btn{flex:none;margin-top:0;padding:10px 20px;background:var(--accent);color:#fff;cursor:pointer;font-family:inherit}
+.sec .all + .search{margin:14px auto 0}
+.search-msg{margin:6px 0 4px}
+.series-line{margin-top:10px;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px}
+.series-line a{color:var(--accent)}
+
+/* 系列文章 */
+.series-box{margin-top:36px;background:var(--tint);border-radius:18px;padding:16px 20px}
+.series-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 6px}
+.series-head a{font-family:var(--serif);font-size:18px;font-weight:500;color:var(--accent);text-decoration:none}
+.series-head span{font-size:13px;color:var(--muted)}
+.series-box ol{list-style:none;margin:0;padding:0}
+.series-box li{display:flex;gap:10px;padding:6px 0;border-top:1px dashed var(--rose);font-size:15px;line-height:1.6}
+.series-box li:first-child{border-top:0}
+.series-box li span{flex:none;color:var(--accent);font-size:13px;padding-top:2px;min-width:2.6em}
+.series-box li div{flex:1;min-width:0}
+.series-box li.on{font-weight:500}
+.series-box li small{color:var(--muted);font-weight:400;margin-left:4px}
+.series-nav{display:flex;justify-content:space-between;margin-top:10px;font-size:15px}
