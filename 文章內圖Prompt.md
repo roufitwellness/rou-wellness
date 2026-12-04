@@ -17,8 +17,7 @@ Character: a slim young East Asian woman with long dark brown hair in a high pon
 Format: landscape, 1200 x 900 pixels (4:3).
 ```
 
-如果畫面要放「對（左）、錯（右）」兩個人：在畫面內容最後加一句
-`Above the left figure a small soft sage-green check mark, above the right figure a small muted dusty-red cross.`（下面需要的地方已經加好了）
+有兩個以上人物的對比圖，畫面下方要留空白，標示文字（例如「自然站姿／圓肩駝背」）由 Claude 加上，不要請 AI 畫字。
 
 ---
 
@@ -53,14 +52,14 @@ Scene: side view of the woman doing a box squat in front of a low light wooden b
 
 **fig-box-squat-knees.jpg**
 ```
-Scene: two front views of the woman side by side, both in a half squat in front of a low bench, arms extended forward. Left: knees pointing in the same direction as her toes. Right: knees collapsing inward toward each other. Above the left figure a small soft sage-green check mark, above the right figure a small muted dusty-red cross.
+Scene: two front views of the woman side by side, both in a half squat in front of a low bench, arms extended forward. Left: knees pointing in the same direction as her toes. Right: knees collapsing inward toward each other. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 ## 髖鉸鏈是什麼？
 
 **fig-hinge-vs-squat.jpg**
 ```
-Scene: two side views of the woman side by side. Left: a squat, hips going down with knees and hips bent a lot, torso fairly upright. Right: a hip hinge, knees only slightly bent, hips pushed far back, torso tilted forward with a long straight back, hands resting on the front of her thighs.
+Scene: two side views of the woman side by side. Left: a squat, hips going down with knees and hips bent a lot, torso fairly upright. Right: a hip hinge, knees only slightly bent, hips pushed far back, torso tilted forward with a long straight back, hands resting on the front of her thighs. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-hinge-wall.jpg**
@@ -77,31 +76,31 @@ Scene: side view of the woman lying on her back on a light blue yoga mat, knees 
 
 **fig-bridge-top.jpg**
 ```
-Scene: two side views of the woman side by side on light blue yoga mats. Left: glute bridge with shoulders, hips and knees in one straight line, ribs relaxed. Right: hips pushed too high with the lower back arched and ribs flaring up. Above the left figure a small soft sage-green check mark, above the right figure a small muted dusty-red cross.
+Scene: two side views of the woman side by side on light blue yoga mats. Left: glute bridge with shoulders, hips and knees in one straight line, ribs relaxed. Right: hips pushed too high with the lower back arched and ribs flaring up. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 ## 羅馬尼亞硬舉怎麼做？
 
 **fig-rdl-start-end.jpg**
 ```
-Scene: two side views of the woman holding a pair of light sage-colored dumbbells. Left: standing tall, dumbbells in front of her thighs, knees soft. Right: hips pushed back, torso hinged forward with a long flat back, knees slightly bent with shins nearly vertical, dumbbells close to the front of the thighs just above the knees, eyes on the floor ahead.
+Scene: two side views of the woman holding a pair of light sage-colored dumbbells. Left: standing tall, dumbbells in front of her thighs, knees soft. Right: hips pushed back, torso hinged forward with a long flat back, knees slightly bent with shins nearly vertical, dumbbells close to the front of the thighs just above the knees, eyes on the floor ahead. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-rdl-back.jpg**
 ```
-Scene: two side views of the woman in the bottom of a Romanian deadlift with light dumbbells. Left: long flat back, hips pushed back, dumbbells just below the knees. Right: back rounded, shoulders hunched, dumbbells reaching toward the floor. Above the left figure a small soft sage-green check mark, above the right figure a small muted dusty-red cross.
+Scene: two side views of the woman in the bottom of a Romanian deadlift with light dumbbells. Left: long flat back, hips pushed back, dumbbells just below the knees. Right: back rounded, shoulders hunched, dumbbells reaching toward the floor. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 ## 圓肩駝背，只要「挺胸夾背」就好嗎？
 
 **fig-rounded-posture.jpg**
 ```
-Scene: two side views of the woman standing. Left: relaxed natural upright posture, ear roughly above the shoulder. Right: rounded shoulders, upper back hunched, head poking forward.
+Scene: two side views of the woman standing. Left: relaxed natural upright posture, ear roughly above the shoulder. Right: rounded shoulders, upper back hunched, head poking forward. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-doorway-3.jpg**
 ```
-Scene: three small side-by-side views of the woman doing a doorway chest stretch in a simple light wooden door frame, one foot forward, leaning gently through. Left: forearm on the frame with elbow below shoulder height, arm angled down. Middle: elbow bent 90 degrees at shoulder height. Right: arm angled up with elbow above shoulder height. Shoulders relaxed and down in all three.
+Scene: three small side-by-side views of the woman doing a doorway chest stretch in a simple light wooden door frame, one foot forward, leaning gently through. Left: forearm on the frame with elbow below shoulder height, arm angled down. Middle: elbow bent 90 degrees at shoulder height. Right: arm angled up with elbow above shoulder height. Shoulders relaxed and down in all three. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-scapula-isolation.jpg**
@@ -150,22 +149,22 @@ Scene: front three-quarter view of the woman sitting on the front half of a ligh
 
 **fig-menopause-moves.jpg**
 ```
-Scene: two views of the woman side by side. Left: side view of her standing up from a light wooden chair, torso leaning slightly forward, arms reaching forward. Right: front view of her standing on one leg next to the chair, one hand lightly holding the chair back, the other knee lifted a little.
+Scene: two views of the woman side by side. Left: side view of her standing up from a light wooden chair, torso leaning slightly forward, arms reaching forward. Right: front view of her standing on one leg next to the chair, one hand lightly holding the chair back, the other knee lifted a little. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-menopause-lifting.jpg**
 ```
-Scene: two side views of the woman picking up a small cardboard box from the floor. Left: squatting down with a straight back, box close to her body. Right: legs straight and back rounded, reaching down to the box. Above the left figure a small soft sage-green check mark, above the right figure a small muted dusty-red cross.
+Scene: two side views of the woman picking up a small cardboard box from the floor. Left: squatting down with a straight back, box close to her body. Right: legs straight and back rounded, reaching down to the box. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 ## 下背痛可以做皮拉提斯嗎？
 
 **fig-ribs-pelvis-alignment.jpg**
 ```
-Scene: two side views of the woman standing. Left: ribcage stacked over the pelvis, natural gentle curves in the spine. Right: ribs flaring forward and up, lower back over-arched, pelvis tipped forward. Very faint dotted lines along the bottom of the ribcage and the top of the pelvis in both figures.
+Scene: two side views of the woman standing. Left: ribcage stacked over the pelvis, natural gentle curves in the spine. Right: ribs flaring forward and up, lower back over-arched, pelvis tipped forward. Very faint dotted lines along the bottom of the ribcage and the top of the pelvis in both figures. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```
 
 **fig-sleep-positions.jpg**
 ```
-Scene: two views of the woman sleeping, stacked top and bottom, in simple pajamas instead of sportswear. Top: lying on her back on a simple bed with a medium-height pillow under her head and another pillow under her knees. Bottom: lying on her side with her head in line with her spine on a pillow and a pillow between her knees. Soft blanket edge, calm sleeping faces.
+Scene: two views of the woman sleeping, stacked top and bottom, in simple pajamas instead of sportswear. Top: lying on her back on a simple bed with a medium-height pillow under her head and another pillow under her knees. Bottom: lying on her side with her head in line with her spine on a pillow and a pillow between her knees. Soft blanket edge, calm sleeping faces. Leave a clear empty strip along the bottom of the image, under the figures, for labels that will be added later.
 ```

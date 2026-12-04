@@ -107,7 +107,7 @@ Scene: the woman lies on her side on a light blue yoga mat, head resting on a sm
 Scene: a woman in her early fifties (a different character from the usual young woman: short soft dark hair with a few grey strands, gentle smile, wearing a sage long-sleeve top and dusty blue leggings) stands on a light blue yoga mat holding a light kettlebell at her chest in a goblet hold, standing tall and confident. A small potted plant beside the mat.
 ```
 
-**下背痛可以做皮拉提斯嗎？**（cover-low-back-pain.jpg）
+**下背痛可以做皮拉提斯嗎？**（cover-low-back-pain.jpg）（重畫：要一眼看出是下背痛）
 ```
-Scene: the woman lies on her back on a light blue yoga mat with knees bent and feet flat, doing a gentle pelvic tilt, one hand resting on her lower belly and the other under her lower back, relaxed expression. A small pillow under her head.
+Scene: side view of the woman standing on a light blue yoga mat, both hands pressed on her lower back just above the hips, shoulders slightly hunched, a mildly uncomfortable but calm expression. A soft, faint warm blush-pink watercolor glow over her lower back marks where it aches. A rolled-up mat and a small cushion lie at the edge of the mat.
 ```
