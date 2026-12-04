@@ -76,6 +76,9 @@ def inline(text):
     return t
 
 
+MISSING_FIGS = set()
+
+
 def md_to_html(body):
     out, para, items, kind = [], [], [], None
 
@@ -96,7 +99,16 @@ def md_to_html(body):
         s = line.strip()
         if not s:
             flush_para(); flush_list(); continue
-        if s.startswith("### "):
+        fig = re.match(r"!\[(.*?)\]\(([^)\s]+)\)$", s)
+        if fig:
+            # 文章內圖片：![圖說](檔名.jpg)，檔案放 assets/images/。還沒有這張圖就先不顯示
+            flush_para(); flush_list()
+            if has_img(fig.group(2)):
+                cap = f"<figcaption>{inline(fig.group(1))}</figcaption>" if fig.group(1) else ""
+                out.append(f'<figure>{img(fig.group(2), plain(fig.group(1)))}{cap}</figure>')
+            else:
+                MISSING_FIGS.add(fig.group(2))
+        elif s.startswith("### "):
             flush_para(); flush_list(); out.append(f"<h3>{inline(s[4:])}</h3>")
         elif s.startswith("## "):
             flush_para(); flush_list(); out.append(f"<h2>{inline(s[3:])}</h2>")
@@ -348,7 +360,8 @@ def plain(md):
 
 def search_text(p):
     """搜尋用的全文：標題、說明、分類、系列和內文（去掉 Markdown 符號），一律小寫。"""
-    body = re.sub(r"^#+\s*|^[-*]\s+|^\d+\.\s+", "", p["body"], flags=re.M)
+    body = re.sub(r"^!\[(.*?)\]\([^)]*\)$", r"\1", p["body"], flags=re.M)
+    body = re.sub(r"^#+\s*|^[-*]\s+|^\d+\.\s+", "", body, flags=re.M)
     body = re.sub(r"https?://\S+", " ", plain(body))
     return " ".join([p["title"], p["description"], p.get("category", ""), p.get("series", ""), body]).lower()
 
@@ -669,6 +682,8 @@ def main():
     write("_headers", "/*\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n")
     print(f"完成：{len(posts)} 篇文章，輸出到 {OUT}")
+    if MISSING_FIGS:
+        print("還沒有放進 assets/images/ 的文章內圖片（先不顯示）：" + "、".join(sorted(MISSING_FIGS)))
 
 
 if __name__ == "__main__":
