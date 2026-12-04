@@ -1,12 +1,11 @@
 title: 箱上深蹲怎麼做？坐到椅子再站起來的 5 個重點
-date: 2026-12-07
+date: 2026-12-06
 slug: box-squat-key-points
 category: 重訓動作要點
 series: 下肢蹲系列
 episode: 4
 image: cover-box-squat.jpg
 related: knee-osteoarthritis-myths, bodyweight-squat-key-points
-draft: true
 description: 箱上深蹲就是「坐到椅子上再站起來」。後面有箱子當目標，比較不怕往後倒，也更容易學會用髖部往後坐。整理 5 個動作重點、常見錯誤與進退階。
 ---
 前面三集，我們練了徒手深蹲、高腳杯深蹲和原地分腿蹲。這一集來看一個很適合剛起步、或膝蓋比較擔心的人的動作：**箱上深蹲**。

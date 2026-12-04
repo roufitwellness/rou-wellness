@@ -1,12 +1,11 @@
 title: 髖鉸鏈是什麼？彎腰撿東西，不讓下背硬撐的關鍵
-date: 2026-12-08
+date: 2026-12-07
 slug: hip-hinge-basics
 category: 重訓動作要點
 series: 髖鉸鏈系列
 episode: 1
 image: cover-hip-hinge.jpg
 related: forward-bend-control, pelvic-neutral-and-imprint
-draft: true
 description: 髖鉸鏈就是「用髖關節彎腰」：臀部往後推，脊椎維持穩定。它是硬舉、臀推的基礎，也是日常彎腰搬東西的好習慣。整理髖鉸鏈的觀念、靠牆練習方法和常見錯誤。
 ---
 彎腰撿東西、從地上抱起小孩、把行李搬上車……這些動作每天都在做。

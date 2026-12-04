@@ -1,12 +1,11 @@
 title: 不同姿勢的皮拉提斯呼吸：側躺、四足跪姿、坐姿怎麼練
-date: 2026-12-12
+date: 2026-12-11
 slug: pilates-breathing-positions
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列
 episode: 3
 image: cover-breathing-positions.jpg
 related: pregnancy-exercise, postpartum-exercise
-draft: true
 description: 皮拉提斯呼吸系列第三集。躺著會呼吸了，換個姿勢呢？整理側躺、四足跪姿、坐姿三種姿勢的呼吸練習，適合平躺不舒服、孕期或下背容易痠的人。
 ---
 前兩集，我們聊了皮拉提斯呼吸的觀念，也在仰躺的姿勢下練習胸廓呼吸、找到腹橫肌。這是「皮拉提斯呼吸系列」的第三集。

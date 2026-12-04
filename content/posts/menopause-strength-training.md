@@ -1,10 +1,9 @@
 title: 更年期之後，為什麼更需要肌力訓練？
-date: 2026-12-13
+date: 2026-12-12
 slug: menopause-strength-training
 category: 運動觀念
 image: cover-menopause-strength.jpg
 related: women-strength-training-differences, protein-for-beginners
-draft: true
 description: 更年期前後，荷爾蒙變化會影響骨質和肌肉量。整理為什麼這個階段更需要肌力訓練、研究怎麼說、怎麼安全地開始，以及有骨質疏鬆時要注意的事。
 ---
 「我都已經這個年紀了，還要練重訓嗎？」

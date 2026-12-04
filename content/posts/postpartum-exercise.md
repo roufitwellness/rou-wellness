@@ -1,10 +1,9 @@
 title: 產後什麼時候可以開始運動？從呼吸、骨盆底到腹直肌分離
-date: 2026-12-09
+date: 2026-12-08
 slug: postpartum-exercise
 category: 運動觀念
 image: cover-postpartum.jpg
 related: pregnancy-exercise, pilates-breathing
-draft: true
 description: 產後運動不用急，也不用怕。整理產後開始運動前要先確認的事、從呼吸和骨盆底開始的順序、腹直肌分離的自我觀察方法，以及哪些狀況要先找醫師或物理治療師。
 ---
 寶寶出生之後，很多媽媽會問我：「我什麼時候可以開始運動？」「肚子這樣是不是回不去了？」

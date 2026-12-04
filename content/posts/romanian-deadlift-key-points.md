@@ -1,11 +1,10 @@
 title: 羅馬尼亞硬舉怎麼做？練臀部和大腿後側的 5 個重點
-date: 2026-12-14
+date: 2026-12-13
 slug: romanian-deadlift-key-points
 category: 重訓動作要點
 series: 髖鉸鏈系列
 episode: 3
 image: cover-rdl.jpg
-draft: true
 description: 羅馬尼亞硬舉（RDL）是練臀部和大腿後側的經典動作。整理站姿與握法、髖鉸鏈、重量的路線、要下去多低等 5 個重點，以及常見錯誤和進退階。
 ---
 前兩集，我們學了髖鉸鏈的觀念，也用臀橋找到臀部出力的感覺。這一集要把兩個合在一起：站起來，拿起重量，練**羅馬尼亞硬舉**（Romanian Deadlift，常簡稱 RDL）。

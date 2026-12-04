@@ -1,11 +1,10 @@
 title: 臀橋怎麼做？屁股沒感覺、大腿後側抽筋怎麼辦
-date: 2026-12-11
+date: 2026-12-10
 slug: glute-bridge-key-points
 category: 重訓動作要點
 series: 髖鉸鏈系列
 episode: 2
 image: cover-glute-bridge.jpg
-draft: true
 description: 臀橋是找到臀部出力感覺最簡單的動作。整理臀橋的 5 個動作重點，以及「屁股沒感覺、腰很痠、大腿後側抽筋」這三個常見問題怎麼調整。
 ---
 上一集我們學了髖鉸鏈：讓身體繞著髖關節彎，臀部往後推。這一集來看**臀橋**。

@@ -1,10 +1,9 @@
 title: 下背痛可以做皮拉提斯嗎？先讓醫師找出原因
-date: 2026-12-15
+date: 2026-12-14
 slug: low-back-pain-pilates
 category: 復健相關知識
 image: cover-low-back-pain.jpg
 related: pilates-breathing, hip-hinge-basics
-draft: true
 description: 下背痛的原因有很多，同樣是腰痛，適合的訓練可能完全不同。整理為什麼要先就醫取得診斷、要告訴老師哪些資訊、哪些狀況要盡快就醫，以及醫師評估之後，皮拉提斯可以怎麼配合。
 ---
 「老師，我腰不好，可以上皮拉提斯嗎？」

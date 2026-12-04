@@ -1,10 +1,9 @@
 title: 圓肩駝背，只要「挺胸夾背」就好嗎？
-date: 2026-12-10
+date: 2026-12-09
 slug: rounded-shoulders
 category: 復健相關知識
 image: cover-rounded-shoulders.jpg
 related: neck-tightness-phone, shoulder-clicking
-draft: true
 description: 圓肩駝背不是一直挺胸夾背就能改善。整理圓肩常見的原因、為什麼不建議一直按上背，以及門框伸展的三個手部擺位、肩胛骨控制和日常調整。
 ---
 「我知道我圓肩，所以我都會提醒自己挺胸、把肩膀往後夾。」
