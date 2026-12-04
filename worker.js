@@ -1,4 +1,5 @@
 import { EXERCISES, EXERCISE_GROUPS } from "./exercises.js";
+import { SCHEDULE } from "./schedule.js";
 // Cloudflare Worker：文章留言與按讚（留言直接公開，老師可隱藏）、學員回饋（先存「待審核」，Rou 確認後才公開）與學員預約（老師開時段，學員用 Google 或 Email 登入後選時段，並寄確認信）。其他網址交給靜態網站。
 const SCHEMA = `CREATE TABLE IF NOT EXISTS feedback (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -328,8 +329,8 @@ async function postTitles(env, url) {
   if (postCache && Date.now() - postCache.at < 5 * 60 * 1000) return postCache.map;
   let map = {};
   try {
-    const r = await env.ASSETS.fetch(new Request(url.origin + "/posts.json"));
-    if (r.ok) map = await r.json();
+    const r = await assetText(env, url.origin, "/posts.json"); // 排程中的文章到了那天才算存在
+    if (r) map = await r.json();
   } catch {}
   postCache = { at: Date.now(), map };
   return map;
@@ -2198,7 +2199,7 @@ async function bookingAdminAction(req, env, ctx, url) {
 
 export default {
   async scheduled(event, env, ctx) {
-    if (event.cron === "0 12 * * *") { ctx.waitUntil(sendReminders(env, ctx)); ctx.waitUntil(packageNotices(env, ctx)); } // 每天晚上 8 點
+    if (event.cron === "0 12 * * *") { ctx.waitUntil(sendReminders(env, ctx)); ctx.waitUntil(packageNotices(env, ctx)); ctx.waitUntil(scheduleNotices(env, ctx)); } // 每天晚上 8 點
     else ctx.waitUntil(cancelUnpaid(env, ctx).then(() => promoteAll(env, ctx))); // 每小時：檢查訂金，再看候補有沒有位子
   },
   async fetch(req, env, ctx) {
@@ -2303,6 +2304,62 @@ async function route(req, env, ctx) {
     } catch (e) {
       return json({ ok: false, error: "server-error" }, 500);
     }
-    if (env.ASSETS) return env.ASSETS.fetch(req);
+    if (env.ASSETS) return await scheduledAsset(req, env);
     return new Response("Not found", { status: 404 });
+}
+
+// ---------------------------------------------------------------- 排程發文
+// build.py 替每個排程日先做好那天的網站版本，放在 site/_v/日期/，排程表在 schedule.js。
+// 讀者打開網頁時，依台灣的日期拿「最近一個已經到的排程日」的版本；還沒到的文章不會被看到。
+const twDate = (env) => (env.SCHEDULE_TODAY || twNow().slice(0, 10)); // SCHEDULE_TODAY 只有測試時會設定
+function snapshotFor(env, path) {
+  const today = twDate(env);
+  let hit = null;
+  for (const s of SCHEDULE) if (s.date <= today && s.files.includes(path)) hit = s.date;
+  return hit;
+}
+async function scheduledAsset(req, env) {
+  const url = new URL(req.url);
+  const path = url.pathname;
+  // 排程版本只給 worker 內部用，直接打網址一律當作找不到
+  if (path === "/_v" || path.startsWith("/_v/")) return env.ASSETS.fetch(new Request(url.origin + "/__not-found__", req));
+  let day = snapshotFor(env, path);
+  if (!day && !path.endsWith("/") && !path.split("/").pop().includes(".") && snapshotFor(env, path + "/")) {
+    return Response.redirect(url.origin + path + "/" + url.search, 307); // /posts/abc → /posts/abc/
+  }
+  if (!day) return env.ASSETS.fetch(req);
+  const res = await env.ASSETS.fetch(new Request(url.origin + "/_v/" + day + path + url.search, req));
+  const out = new Response(res.body, res);
+  out.headers.set("cache-control", "public, max-age=0, must-revalidate"); // 換日時馬上看到新文章
+  return out;
+}
+async function assetText(env, origin, path) {
+  const day = snapshotFor(env, path);
+  const r = await env.ASSETS.fetch(new Request(origin + (day ? "/_v/" + day : "") + path));
+  return r.ok ? r : null;
+}
+
+// 每天晚上 8 點檢查排程：剩 3 篇時先提醒，最後一篇發出的那天再通知「排程沒有文章了」
+async function scheduleNotices(env, ctx) {
+  if (!SCHEDULE.length || !env.DB || !mailOn(env)) return;
+  await init(env);
+  const today = twDate(env);
+  const left = SCHEDULE.filter((s) => s.date > today);
+  const last = SCHEDULE[SCHEDULE.length - 1].date;
+  let kind = null;
+  if (last === today) kind = "empty";
+  else if (left.length === 3) kind = "low";
+  if (!kind) return;
+  const key = kind + ":" + last;
+  if ((await getSetting(env, "schedule_notice")) === key) return;
+  await setSetting(env, "schedule_notice", key);
+  const list = left.map((s) => `${ymd(s.date)}　${s.titles.join("、")}`).join("\n");
+  if (kind === "empty") sendMail(env, ctx, {
+    teacherSubject: "排程文章已經發完了",
+    teacherBody: `今天（${ymd(today)}）發出的「${SCHEDULE[SCHEDULE.length - 1].titles.join("、")}」是排程裡的最後一篇，明天開始就沒有新文章了。\n\n想繼續每天發文的話，再跟 Claude 說要寫新的文章就可以了。`,
+  });
+  else sendMail(env, ctx, {
+    teacherSubject: `排程文章只剩 ${left.length} 篇`,
+    teacherBody: `提醒您，排程中的文章只剩 ${left.length} 篇，最後一篇在 ${ymd(last)} 發出：\n\n${list}\n\n想繼續每天發文的話，可以開始準備下一批文章了。`,
+  });
 }

@@ -2,6 +2,7 @@
 """Rou Wellness 部落格產生器：讀 content/ 的文章與 assets/images/ 的照片，輸出可直接上傳的 site/ 資料夾。"""
 import html
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -45,6 +46,7 @@ CATEGORIES = [
 SERIES = [
     {"slug": "lower-body-squat", "name": "下肢蹲系列", "desc": "一集一個蹲類動作，整理動作重點與注意事項。"},
     {"slug": "pilates-breathing", "name": "皮拉提斯呼吸系列", "desc": "皮拉提斯呼吸的觀念與在家練習方法。"},
+    {"slug": "hip-hinge", "name": "髖鉸鏈系列", "desc": "從髖鉸鏈的觀念開始，一集一個動作，練臀部和大腿後側。"},
 ]
 # ----------------------------------------------------------------------
 
@@ -67,12 +69,25 @@ def img(name, alt, eager=False):
     return f'<img src="/images/{esc(name)}" alt="{esc(alt)}" decoding="async"' + ("" if eager else ' loading="lazy"') + ">"
 
 
+def site_link(m):
+    """站內連結；連到還沒發布（排程中）的文章時，先只顯示文字，等那篇發布後才變成連結。"""
+    text, href = m.group(1), m.group(2)
+    slug = re.match(r"/posts/([^/]+)/", href)
+    if slug and LIVE is not None and slug.group(1) not in LIVE:
+        return text
+    return f'<a href="{href}">{text}</a>'
+
+
 def inline(text):
     t = esc(text)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2" rel="noopener" target="_blank">\1</a>', t)
-    t = re.sub(r"\[([^\]]+)\]\((/[^)\s]*)\)", r'<a href="\2">\1</a>', t)  # 站內連結，同一個分頁打開
+    t = re.sub(r"\[([^\]]+)\]\((/[^)\s]*)\)", site_link, t)  # 站內連結，同一個分頁打開
     return t
+
+
+MISSING_FIGS = set()
+LIVE = None  # 這次產生的網站裡已經發布的文章（slug）
 
 
 def md_to_html(body):
@@ -95,7 +110,16 @@ def md_to_html(body):
         s = line.strip()
         if not s:
             flush_para(); flush_list(); continue
-        if s.startswith("### "):
+        fig = re.match(r"!\[(.*?)\]\(([^)\s]+)\)$", s)
+        if fig:
+            # 文章內圖片：![圖說](檔名.jpg)，檔案放 assets/images/。還沒有這張圖就先不顯示
+            flush_para(); flush_list()
+            if has_img(fig.group(2)):
+                cap = f"<figcaption>{inline(fig.group(1))}</figcaption>" if fig.group(1) else ""
+                out.append(f'<figure>{img(fig.group(2), plain(fig.group(1)))}{cap}</figure>')
+            else:
+                MISSING_FIGS.add(fig.group(2))
+        elif s.startswith("### "):
             flush_para(); flush_list(); out.append(f"<h3>{inline(s[4:])}</h3>")
         elif s.startswith("## "):
             flush_para(); flush_list(); out.append(f"<h2>{inline(s[3:])}</h2>")
@@ -347,7 +371,8 @@ def plain(md):
 
 def search_text(p):
     """搜尋用的全文：標題、說明、分類、系列和內文（去掉 Markdown 符號），一律小寫。"""
-    body = re.sub(r"^#+\s*|^[-*]\s+|^\d+\.\s+", "", p["body"], flags=re.M)
+    body = re.sub(r"^!\[(.*?)\]\([^)]*\)$", r"\1", p["body"], flags=re.M)
+    body = re.sub(r"^#+\s*|^[-*]\s+|^\d+\.\s+", "", body, flags=re.M)
     body = re.sub(r"https?://\S+", " ", plain(body))
     return " ".join([p["title"], p["description"], p.get("category", ""), p.get("series", ""), body]).lower()
 
@@ -391,20 +416,25 @@ def search_form(value_attr=""):
             '<button type="submit" class="btn">搜尋</button></form>')
 
 
-def main():
+def build_site(as_of, out, images=True):
+    """產生「as_of 這一天」看到的網站：日期在 as_of 之後的文章還不會出現。"""
+    global OUT, LIVE
+    OUT = out
     if OUT.exists():
         shutil.rmtree(OUT)
-    OUT.mkdir()
+    OUT.mkdir(parents=True)
     shutil.copy(ROOT / "assets" / "style.css", OUT / "style.css")
     shutil.copy(ROOT / "assets" / "favicon.svg", OUT / "favicon.svg")
     shutil.copy(ROOT / "assets" / "feedback.js", OUT / "feedback.js")
     shutil.copy(ROOT / "assets" / "booking.js", OUT / "booking.js")
     shutil.copy(ROOT / "assets" / "post.js", OUT / "post.js")
     shutil.copy(ROOT / "assets" / "search.js", OUT / "search.js")
-    copy_images()
+    if images:
+        copy_images()
 
     # 文章檔加一行「draft: true」就是草稿：不會出現在網站上，拿掉那一行才會發布
-    posts = [p for p in (load(f) for f in sorted((ROOT / "content" / "posts").glob("*.md"))) if p.get("draft") != "true"]
+    posts = [p for p in (load(f) for f in sorted((ROOT / "content" / "posts").glob("*.md"))) if p.get("draft") != "true" and p["date"] <= as_of]
+    LIVE = {p["slug"] for p in posts}
     posts.sort(key=lambda p: p["date"], reverse=True)
     about = load(ROOT / "content" / "about.md")
 
@@ -667,7 +697,70 @@ def main():
     # 靜態網頁的安全標頭（Cloudflare 讀 _headers）：不准被別的網站用 iframe 嵌入、瀏覽器不要猜檔案類型
     write("_headers", "/*\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n")
-    print(f"完成：{len(posts)} 篇文章，輸出到 {OUT}")
+    return posts
+
+
+# ---------------------------------------------------------------- 排程發文
+# 文章的 date 寫未來的日期，就是排程：到了那一天（台灣時間）才會出現在網站上。
+# 做法：先產生「今天」的網站放在 site/，再替每個排程日產生一份，和今天不一樣的檔案放到 site/_v/日期/。
+# worker.js 會依照台灣的日期，拿對應那天的版本給讀者（排程表寫在 schedule.js，不會公開）。
+# 只要 worker 先處理的網址（wrangler.jsonc 的 run_worker_first）才能排程，所以檔案要在這些範圍內：
+SCHEDULED_PATHS = ("index.html", "posts/", "category/", "series/", "sitemap.xml", "search-index.json", "posts.json")
+
+
+def tw_today():
+    import datetime
+    if os.environ.get("BUILD_TODAY"):  # 測試用：假裝今天是某一天
+        return os.environ["BUILD_TODAY"]
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).date().isoformat()
+
+
+def url_path(rel):
+    rel = rel.replace(os.sep, "/")
+    if rel == "index.html":
+        return "/"
+    if rel.endswith("/index.html"):
+        return "/" + rel[: -len("index.html")]
+    return "/" + rel
+
+
+def main():
+    import filecmp, tempfile
+    today = tw_today()
+    root = ROOT / "site"
+    posts = build_site(today, root)
+    all_posts = [p for p in (load(f) for f in sorted((ROOT / "content" / "posts").glob("*.md"))) if p.get("draft") != "true"]
+    upcoming = sorted((p for p in all_posts if p["date"] > today), key=lambda p: (p["date"], p["slug"]))
+    schedule = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for day in sorted({p["date"] for p in upcoming}):
+            snap = Path(tmp) / day
+            build_site(day, snap, images=False)
+            files = []
+            for f in sorted(snap.rglob("*")):
+                if not f.is_file():
+                    continue
+                rel = str(f.relative_to(snap)).replace(os.sep, "/")
+                base = root / rel
+                if base.exists() and filecmp.cmp(f, base, shallow=False):
+                    continue
+                if not rel.startswith(SCHEDULED_PATHS):
+                    raise SystemExit(f"排程版本的 {rel} 和今天不一樣，但它不在 worker 會處理的網址範圍內，請更新 SCHEDULED_PATHS 和 wrangler.jsonc")
+                dest = root / "_v" / day / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, dest)
+                files.append(url_path(rel))
+            schedule.append({"date": day, "titles": [p["title"] for p in upcoming if p["date"] == day], "files": files})
+    (ROOT / "schedule.js").write_text(
+        "// 由 build.py 自動產生，不要手動修改：排程發文的日期、標題，以及每一天要換成新版本的網址\n"
+        "export const SCHEDULE = " + json.dumps(schedule, ensure_ascii=False, indent=1) + ";\n", encoding="utf8")
+    print(f"完成：今天（{today}）網站上有 {len(posts)} 篇文章，輸出到 {root}")
+    if upcoming:
+        print("排程中：" + "；".join(f'{p["date"]} {p["title"]}' for p in upcoming))
+    else:
+        print("沒有排程中的文章")
+    if MISSING_FIGS:
+        print("還沒有放進 assets/images/ 的文章內圖片（先不顯示）：" + "、".join(sorted(MISSING_FIGS)))
 
 
 if __name__ == "__main__":

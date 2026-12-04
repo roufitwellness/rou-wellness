@@ -57,3 +57,57 @@ Scene (objects only, no person): on a light wooden table, a plate with a boiled 
 - 畫出來的人物如果跟其他封面差太多，再補一句：`Match the woman's face, hairstyle and outfit to the reference images.`
 - 出現文字或浮水印，補一句：`Remove all text.`
 - 圖片尺寸不對也沒關係，傳給 Claude 會自動調整。
+
+## 第二批（12 月起）
+
+檔名請用括號裡的名字存，傳給我就可以放上網站。
+
+**整天低頭滑手機，脖子為什麼這麼緊？**（cover-neck-stretch.jpg）
+```
+Scene: the woman sits upright on a simple light wooden chair, feet flat on the floor, gently tilting her head to one side in a neck stretch, the hand on the stretched side lightly holding the edge of the seat so the shoulder stays down. Calm, eyes softly closed. A smartphone lies face-down on a small side table next to a cup of tea.
+```
+
+**箱上深蹲怎麼做？**（cover-box-squat.jpg）
+```
+Scene: side view of the woman doing a box squat in front of a low light wooden bench: hips reaching back, torso leaning slightly forward with a long straight back, arms extended forward for balance, knees tracking over her toes, just about to lightly touch the bench. Light blue yoga mat under her feet.
+```
+
+**髖鉸鏈是什麼？**（cover-hip-hinge.jpg）
+```
+Scene: side view of the woman standing with her back about one foot-length from a plain cream wall, knees slightly bent, pushing her hips back so they lightly touch the wall, torso tilted forward with a long neutral spine, both hands resting on the front of her hips. Light blue yoga mat under her feet.
+```
+
+**臀橋怎麼做？**（cover-glute-bridge.jpg）
+```
+Scene: side view of the woman lying on her back on a light blue yoga mat doing a glute bridge: knees bent, feet flat, hips lifted so shoulders, hips and knees form a straight line, arms resting long by her sides, ribs relaxed. Calm expression.
+```
+
+**羅馬尼亞硬舉怎麼做？**（cover-rdl.jpg）
+```
+Scene: side view of the woman doing a Romanian deadlift with a pair of light sage-colored dumbbells: knees softly bent, hips pushed back, torso hinged forward with a long flat back, dumbbells close to the front of her thighs just above the knees, eyes looking at the floor ahead. Light blue yoga mat under her feet.
+```
+
+**圓肩駝背，只要「挺胸夾背」就好嗎？**（cover-rounded-shoulders.jpg）
+```
+Scene: the woman stands in a simple light wooden doorway doing a chest stretch: one forearm resting on the door frame at shoulder height with the elbow bent 90 degrees, one foot stepped forward, gently leaning through the doorway, shoulders relaxed and down. Soft light coming through the doorway.
+```
+
+**產後什麼時候可以開始運動？**（cover-postpartum.jpg）
+```
+Scene: the woman, wearing a soft cream long-sleeve top over her sportswear, sits cross-legged on a light blue yoga mat with both hands resting gently on her lower ribs and belly, breathing calmly with eyes softly closed. A sleeping baby lies beside her on a small folded blanket. A small cup of warm tea nearby.
+```
+
+**不同姿勢的皮拉提斯呼吸**（cover-breathing-positions.jpg）
+```
+Scene: the woman lies on her side on a light blue yoga mat, head resting on a small cushion, knees bent with a small pillow between them, her top hand resting on the side of her ribcage, breathing calmly. A few very faint soft curved lines around her ribs suggesting gentle expansion.
+```
+
+**更年期之後，為什麼更需要肌力訓練？**（cover-menopause-strength.jpg）
+```
+Scene: a woman in her early fifties (a different character from the usual young woman: short soft dark hair with a few grey strands, gentle smile, wearing a sage long-sleeve top and dusty blue leggings) stands on a light blue yoga mat holding a light kettlebell at her chest in a goblet hold, standing tall and confident. A small potted plant beside the mat.
+```
+
+**下背痛可以做皮拉提斯嗎？**（cover-low-back-pain.jpg）
+```
+Scene: the woman lies on her back on a light blue yoga mat with knees bent and feet flat, doing a gentle pelvic tilt, one hand resting on her lower belly and the other under her lower back, relaxed expression. A small pillow under her head.
+```

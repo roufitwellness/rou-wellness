@@ -11,7 +11,9 @@
     "binding": "ASSETS",
     // 找不到的網址回傳 404 狀態碼和 site/404.html 頁面，搜尋引擎才不會把錯誤網址當成正常頁面
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/auth/*", "/admin", "/admin/*", "/practice/*"]
+    // 後面幾個是文章相關的網頁：worker 要依日期決定給哪個版本（排程發文，見 build.py）
+    "run_worker_first": ["/api/*", "/auth/*", "/admin", "/admin/*", "/practice/*",
+      "/", "/posts", "/posts/*", "/category/*", "/series/*", "/sitemap.xml", "/search-index.json", "/posts.json", "/_v", "/_v/*"]
   },
   "d1_databases": [
     {
