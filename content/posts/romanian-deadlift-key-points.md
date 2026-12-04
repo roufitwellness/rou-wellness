@@ -1,5 +1,5 @@
 title: 羅馬尼亞硬舉怎麼做？練臀部和大腿後側的 5 個重點
-date: 2026-12-31
+date: 2026-12-14
 slug: romanian-deadlift-key-points
 category: 重訓動作要點
 series: 髖鉸鏈系列

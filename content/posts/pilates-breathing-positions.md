@@ -1,5 +1,5 @@
 title: 不同姿勢的皮拉提斯呼吸：側躺、四足跪姿、坐姿怎麼練
-date: 2026-12-24
+date: 2026-12-12
 slug: pilates-breathing-positions
 category: 皮拉提斯動作要點
 series: 皮拉提斯呼吸系列

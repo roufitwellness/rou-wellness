@@ -1,5 +1,5 @@
 title: 圓肩駝背，只要「挺胸夾背」就好嗎？
-date: 2026-12-17
+date: 2026-12-10
 slug: rounded-shoulders
 category: 復健相關知識
 image: cover-rounded-shoulders.jpg

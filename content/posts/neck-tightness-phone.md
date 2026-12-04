@@ -1,5 +1,5 @@
 title: 整天低頭滑手機，脖子為什麼這麼緊？3 條常見的緊繃肌肉與伸展
-date: 2026-12-05
+date: 2026-12-06
 slug: neck-tightness-phone
 category: 復健相關知識
 image: cover-neck-stretch.jpg

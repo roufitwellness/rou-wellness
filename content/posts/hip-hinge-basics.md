@@ -1,5 +1,5 @@
 title: 髖鉸鏈是什麼？彎腰撿東西，不讓下背硬撐的關鍵
-date: 2026-12-12
+date: 2026-12-08
 slug: hip-hinge-basics
 category: 重訓動作要點
 series: 髖鉸鏈系列

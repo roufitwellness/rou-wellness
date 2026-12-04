@@ -1,5 +1,5 @@
 title: 箱上深蹲怎麼做？坐到椅子再站起來的 5 個重點
-date: 2026-12-08
+date: 2026-12-07
 slug: box-squat-key-points
 category: 重訓動作要點
 series: 下肢蹲系列

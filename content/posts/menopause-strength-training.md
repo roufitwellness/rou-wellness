@@ -1,5 +1,5 @@
 title: 更年期之後，為什麼更需要肌力訓練？
-date: 2026-12-28
+date: 2026-12-13
 slug: menopause-strength-training
 category: 運動觀念
 image: cover-menopause-strength.jpg

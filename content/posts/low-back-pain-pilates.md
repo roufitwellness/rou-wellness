@@ -1,5 +1,5 @@
 title: 下背痛可以做皮拉提斯嗎？先讓醫師找出原因
-date: 2027-01-04
+date: 2026-12-15
 slug: low-back-pain-pilates
 category: 復健相關知識
 image: cover-low-back-pain.jpg
