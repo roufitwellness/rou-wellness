@@ -87,9 +87,9 @@ Scene: side view of the woman lying on her back on a light blue yoga mat doing a
 Scene: side view of the woman doing a Romanian deadlift with a pair of light sage-colored dumbbells: knees softly bent, hips pushed back, torso hinged forward with a long flat back, dumbbells close to the front of her thighs just above the knees, eyes looking at the floor ahead. Light blue yoga mat under her feet.
 ```
 
-**圓肩駝背，只要「挺胸夾背」就好嗎？**（cover-rounded-shoulders.jpg）
+**圓肩駝背，只要「挺胸夾背」就好嗎？**（cover-rounded-shoulders.jpg）（改畫久坐用電腦：門框伸展 AI 一直畫錯手的位置）
 ```
-Scene: the woman stands in a simple light wooden doorway doing a chest stretch: one forearm resting on the door frame at shoulder height with the elbow bent 90 degrees, one foot stepped forward, gently leaning through the doorway, shoulders relaxed and down. Soft light coming through the doorway.
+Scene: side view of the woman sitting on a simple light wooden chair at a small wooden desk, working on an open laptop. Her shoulders are clearly rolled forward and inward, her upper back is rounded, and her head is pushed slightly forward toward the screen, so the rounded-shoulder posture is easy to see from the side. Her expression is a little tired but calm. A cup of tea and a small potted plant on the desk. A light blue yoga mat is rolled up and leaning against the desk leg.
 ```
 
 **產後什麼時候可以開始運動？**（cover-postpartum.jpg）
