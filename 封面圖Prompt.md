@@ -112,7 +112,15 @@ Scene: a woman in her early fifties (a different character from the usual young 
 Scene: side view of the woman standing on a light blue yoga mat, both hands pressed on her lower back just above the hips, shoulders slightly hunched, a mildly uncomfortable but calm expression. A soft, faint warm blush-pink watercolor glow over her lower back marks where it aches. A rolled-up mat and a small cushion lie at the edge of the mat.
 ```
 
-**中風過了半年黃金期，就不會再進步了嗎？**（檔名：`cover-stroke-recovery.jpg`）
+**中風過了半年黃金期，就不會再進步了嗎？**（檔名：`cover-stroke-recovery.jpg`）（完整版，整段直接複製）
 ```
+Create a blog cover illustration in exactly the same style as the reference images.
+
+Style: delicate hand-drawn illustration with thin, light brown pencil outlines and soft, transparent watercolor washes. Very muted, low-saturation palette: warm cream, sage green, dusty blue, soft beige, a touch of blush pink. Plain off-white / cream paper background with subtle watercolor texture and lots of empty space. One simple subject placed in the center, drawn fairly small (taking up about 40–60% of the image height), with a soft faint shadow underneath. Calm, clean, minimal and gentle mood. No text, no letters, no logo, no watermark, no frame. Not cartoon, not chibi, no thick outlines, no saturated colors, no busy background.
+
+Character (when a person appears): a slim young East Asian woman with long dark brown hair in a high ponytail, natural soft facial features, wearing a light cream or sage sports bra and sage green or dusty blue leggings, barefoot. Same character in every cover.
+
+Format: landscape, 1376 x 768 pixels (16:9).
+
 Scene: an older East Asian woman in her sixties with short gray hair, wearing a soft cream cardigan and sage green trousers, walking slowly and steadily along a light blue mat with a simple four-point walking cane in one hand. Beside her, the same young ponytail woman (the coach) walks alongside, one hand lightly hovering near the older woman's elbow for support, both smiling gently. A small potted plant and a simple wooden chair at the side. Calm, hopeful, patient mood.
 ```
