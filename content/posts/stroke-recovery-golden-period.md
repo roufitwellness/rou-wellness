@@ -65,9 +65,23 @@ description: 「中風後半年是黃金期，過了就沒救了」是真的嗎�
 4. **記錄小小的進步**：多走幾步、多撐幾秒、比較穩了，都值得記下來。進步常常很慢，有紀錄比較看得見。
 5. **在安全的前提下練**：注意跌倒的風險，需要時請家人在旁邊陪同。
 
-## 給家人的一句話
+## 給家人的話
 
-陪伴中風的家人復健，是一條很長的路。請不要用「黃金期過了」來放棄，也不要用「黃金期內一定要恢復多少」來給彼此壓力。
+陪伴中風的家人復健，是一條很長的路。每天接送、陪著練習、照顧生活起居，這些辛苦和努力都很不容易，也很值得被看見。
+
+不過，也想請大家**不要急**。不要用「黃金期過了」來放棄，也不要用「黃金期內一定要恢復多少」來給彼此壓力。比起催促，**互相鼓勵更重要**。
+
+因為心情和復健，其實是有關係的：
+
+1. 美國心臟協會的科學聲明指出，中風後的憂鬱很常見，大約每 3 位中風的人就有 1 位；有憂鬱的人，恢復比較容易不理想。
+2. 一個追蹤 823 位中風病人的研究發現，出院時心情比較正向的人，3 個月後的日常生活功能比較好。
+3. 另一個研究發現，得到家人朋友支持比較多的人，日常生活功能恢復得比較快、也比較多。
+
+這些研究看到的是「有關聯」，還不能證明心情好就一定恢復得比較好。但至少可以說：**用比較輕鬆、愉快的心情一起走下去，對復健可能是有幫助的。**
+
+所以，每一次微小的進步，像是多走一步、自己扣好一顆扣子，都值得好好鼓勵、一起開心。復健需要耐心，慢慢來沒有關係。
+
+如果家人的心情長時間低落、對什麼都提不起勁，也請記得告訴醫師。照顧心情，也是復健很重要的一部分。
 
 **每一次願意起來練習，都是在為自己累積能力。**
 
@@ -91,3 +105,6 @@ description: 「中風後半年是黃金期，過了就沒救了」是真的嗎�
 - The Effectiveness of Therapeutic Exercise Interventions With Virtual Reality on Balance and Walking Among Persons With Chronic Stroke: Systematic Review, Meta-Analysis, and Meta-Regression of Randomized Controlled Trials. *Journal of Medical Internet Research*. 2024. https://www.jmir.org/2024/1/e59136
 - Krakauer JW, et al. Comparing a novel neuroanimation experience to conventional therapy for high-dose intensive upper-limb training in subacute stroke: The SMARTS2 randomized trial. *Neurorehabilitation and Neural Repair*. 2021;35(5).（高強度訓練改善手的使用，但肌肉控制測量沒有明顯差別）
 - Lo AC, et al. Robot-assisted therapy for long-term upper-limb impairment after stroke. *New England Journal of Medicine*. 2010;362(19):1772–1783.（機器人輔助訓練在 12 週時和一般照護沒有明顯差別）
+- Towfighi A, et al. Poststroke Depression: A Scientific Statement for Healthcare Professionals From the American Heart Association/American Stroke Association. *Stroke*. 2017;48(2):e30–e43. https://doi.org/10.1161/STR.0000000000000113（中風後憂鬱約影響三分之一的人，與恢復較不理想有關）
+- Ostir GV, et al. Associations between positive emotion and recovery of functional status following stroke. *Psychosomatic Medicine*. 2008;70(4):404–409. https://doi.org/10.1097/PSY.0b013e31816fd7d0（心情較正向的人，3 個月後功能較好）
+- Glass TA, et al. Impact of social support on outcome in first stroke. *Stroke*. 1993;24(1):64–70. https://doi.org/10.1161/01.str.24.1.64（社會支持較多的人，功能恢復較快、較多）
