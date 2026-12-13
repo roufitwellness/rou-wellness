@@ -52,11 +52,6 @@ Scene (objects only, no person): on a light wooden table, a small ceramic bowl o
 Scene (objects only, no person): on a light wooden table, a plate with a boiled egg and a piece of tofu, a glass of soy milk, a small piece of grilled fish, and slightly behind them a plain unlabeled shaker bottle and a small plain jar with a scoop. The real foods are in front and bigger; the shaker and jar are smaller in the back.
 ```
 
-**中風過了半年黃金期，就不會再進步了嗎？**（檔名：`cover-stroke-recovery.jpg`）
-```
-Scene: an older East Asian woman in her sixties with short gray hair, wearing a soft cream cardigan and sage green trousers, walking slowly and steadily along a light blue mat with a simple four-point walking cane in one hand. Beside her, the same young ponytail woman (the coach) walks alongside, one hand lightly hovering near the older woman's elbow for support, both smiling gently. A small potted plant and a simple wooden chair at the side. Calm, hopeful, patient mood.
-```
-
 ## 小提醒
 
 - 畫出來的人物如果跟其他封面差太多，再補一句：`Match the woman's face, hairstyle and outfit to the reference images.`
@@ -115,4 +110,9 @@ Scene: a woman in her early fifties (a different character from the usual young 
 **下背痛可以做皮拉提斯嗎？**（cover-low-back-pain.jpg）（重畫：要一眼看出是下背痛）
 ```
 Scene: side view of the woman standing on a light blue yoga mat, both hands pressed on her lower back just above the hips, shoulders slightly hunched, a mildly uncomfortable but calm expression. A soft, faint warm blush-pink watercolor glow over her lower back marks where it aches. A rolled-up mat and a small cushion lie at the edge of the mat.
+```
+
+**中風過了半年黃金期，就不會再進步了嗎？**（檔名：`cover-stroke-recovery.jpg`）
+```
+Scene: an older East Asian woman in her sixties with short gray hair, wearing a soft cream cardigan and sage green trousers, walking slowly and steadily along a light blue mat with a simple four-point walking cane in one hand. Beside her, the same young ponytail woman (the coach) walks alongside, one hand lightly hovering near the older woman's elbow for support, both smiling gently. A small potted plant and a simple wooden chair at the side. Calm, hopeful, patient mood.
 ```
