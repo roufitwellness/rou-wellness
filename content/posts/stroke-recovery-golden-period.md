@@ -87,7 +87,14 @@ description: 「中風後半年是黃金期，過了就沒救了」是真的嗎�
 
 ## 什麼時候要先就醫？
 
-如果突然出現新的症狀，例如臉歪、一側手腳無力、說話不清楚，請**立刻打 119 就醫**，不要等。
+中風的症狀常常是突然出現的。不管是第一次中風，還是已經中風過、正在復健的人，都可以用國際常用的 **「FAST」口訣**，在家快速檢查：
+
+- **F（Face，臉）**：請對方微笑，看看嘴角是不是一邊歪掉、兩邊不對稱。
+- **A（Arm，手）**：請對方雙手往前平舉，看看是不是有一隻手舉不起來，或慢慢往下掉。
+- **S（Speech，說話）**：請對方說一句簡單的話，聽聽看是不是口齒不清、講不出來，或聽不懂別人說的話。
+- **T（Time，時間）**：只要出現上面任何一項，就**記下症狀開始的時間，立刻打 119**。
+
+記下時間很重要，醫師會依照症狀開始多久，判斷可以用哪些治療。就算症狀幾分鐘後就消失了，也一樣要馬上就醫，不要自己開車去，也不要先睡一下、等等看。
 
 如果練習時出現疼痛、頭暈、明顯的疲倦，或是想要開始新的運動，建議先和你的醫師或治療師討論，再依照他們的建議調整。
 
@@ -108,3 +115,4 @@ description: 「中風後半年是黃金期，過了就沒救了」是真的嗎�
 - Towfighi A, et al. Poststroke Depression: A Scientific Statement for Healthcare Professionals From the American Heart Association/American Stroke Association. *Stroke*. 2017;48(2):e30–e43. https://doi.org/10.1161/STR.0000000000000113（中風後憂鬱約影響三分之一的人，與恢復較不理想有關）
 - Ostir GV, et al. Associations between positive emotion and recovery of functional status following stroke. *Psychosomatic Medicine*. 2008;70(4):404–409. https://doi.org/10.1097/PSY.0b013e31816fd7d0（心情較正向的人，3 個月後功能較好）
 - Glass TA, et al. Impact of social support on outcome in first stroke. *Stroke*. 1993;24(1):64–70. https://doi.org/10.1161/01.str.24.1.64（社會支持較多的人，功能恢復較快、較多）
+- American Stroke Association. Stroke Symptoms（F.A.S.T. 中風警訊）. https://www.stroke.org/en/about-stroke/stroke-symptoms
