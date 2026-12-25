@@ -1,0 +1,7 @@
+const {chromium}=require('playwright'),fs=require('fs'),{spawn}=require('child_process');
+const mode=process.argv[2];(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});
+const mk=async()=>{const p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+__dirname+'/video.html');await p.evaluate(()=>window.ready);return p};
+const shot=async(p,t,q)=>Buffer.from((await p.evaluate(([t,q])=>{frame(t);return cv.toDataURL('image/jpeg',q)},[t,q])).split(',')[1],'base64');
+if(mode=='s'){const p=await mk();for(const t of process.argv.slice(3))fs.writeFileSync(`s_${t}.jpg`,await shot(p,+t,.9))}
+else{const N=1800,K=4;await Promise.all([...Array(K).keys()].filter(j=>!process.argv[3]||process.argv[3]==j).map(async j=>{const p=await mk(),a=N/K*j,z=N/K*(j+1);const f=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',`part${j}.mp4`],{stdio:['pipe','inherit','inherit']});for(let i=a;i<z;i++){if(!f.stdin.write(await shot(p,i/30,.96)))await new Promise(r=>f.stdin.once('drain',r))}f.stdin.end();await new Promise(r=>f.on('close',r))}))}
+await b.close()})()
