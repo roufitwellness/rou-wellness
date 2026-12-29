@@ -20,7 +20,7 @@ def load(n):
     md=np.bincount(l.ravel(),d.ravel(),c)/np.bincount(l.ravel(),minlength=c)
     mrb=np.bincount(l.ravel(),rb.ravel(),c)/np.bincount(l.ravel(),minlength=c)
     for i in range(1,c):
-        if i in edge or(s[i,4]>350 and (md[i]<3.6 or(n[0] not in'wt' and md[i]<16 and mrb[i]<11 and any(x0<=s[i,0] and s[i,0]+s[i,2]<=x1 and y0<=s[i,1] and s[i,1]+s[i,3]<=y1 for x0,y0,x1,y1 in HOLE.get(n,[]))))):bgm|=l==i
+        if i in edge or(not(n[0] in'ABso' and s[i,1]>1180) and s[i,4]>350 and (md[i]<3.6 or(n[0] not in'wt' and md[i]<16 and mrb[i]<11 and any(x0<=s[i,0] and s[i,0]+s[i,2]<=x1 and y0<=s[i,1] and s[i,1]+s[i,3]<=y1 for x0,y0,x1,y1 in HOLE.get(n,[]))))):bgm|=l==i
     a=(~bgm).astype(np.uint8)
     # drop specks
     c,l,s,_=cv2.connectedComponentsWithStats(a,connectivity=8)
@@ -79,7 +79,7 @@ class Press:
         s.a,s.b=load(a),load(b);s.arms=arms;sh=s.a.shape
         s.mA=[poly(sh,x['pa']) for x in arms];s.mB=[poly(sh,x['pb']) for x in arms]
         ma=np.max(s.mA,0);mb=np.max(s.mB,0)
-        s.pA=fill(s.a,cv2.dilate(ma,np.ones((3,3))),s.b,mb,keep);s.pB=fill(s.b,cv2.dilate(mb,np.ones((3,3))),s.a,ma)
+        s.pA=fill(s.a,cv2.dilate(ma,np.ones((9,9))),s.b,mb,keep);s.pB=fill(s.b,cv2.dilate(mb,np.ones((9,9))),s.a,ma)
         s.LA=[premul(mul(s.a,m)) for m in s.mA];s.LB=[premul(mul(s.b,m)) for m in s.mB];s.disp=disp
     def body(s,k):
         A,B=s.pA,s.pB
@@ -114,7 +114,7 @@ def stand(one=False):
     L=dict(pa=pa,pb=pb,a=Sk((430,460),(300,508),(308,360)),b=Sk((436,445),(383,270),(383,110)),way=1);R=dict(pa=par,pb=pbr,a=Sk((632,460),(775,508),(765,360)),b=Sk((632,445),(684,270),(694,110)),way=-1)
     p=Press('stB','stT',[L,R],([0,2000],[0,0]))
     if one:
-        o=load('oneB');m=poly(o.shape,par);p.pA=p.pB=fill(o,cv2.dilate(m,np.ones((3,3))),load('stT'),poly(o.shape,pbr));p.arms=[R];p.LA=[p.LA[1]];p.LB=[p.LB[1]]
+        o=load('oneB');m=poly(o.shape,par);p.pA=p.pB=fill(o,cv2.dilate(m,np.ones((9,9))),load('stT'),poly(o.shape,pbr));p.arms=[R];p.LA=[p.LA[1]];p.LB=[p.LB[1]]
     return p
 def sidep():
     pa=[(362,560),(368,505),(385,484),(402,478),(432,488),(460,518),(472,560),(459,628),(487,548),(468,522),(462,455),(555,455),(555,530),(528,540),(511,620),(504,690),(480,742),(462,754),(440,747),(413,715),(393,660),(384,605)]
@@ -189,7 +189,16 @@ class Kneel:
         if m<1:h=s.bar(s.HA,s.pa,th-s.A0,pd)*(1-m)
         if m>0:h=h+s.bar(s.HB,s.pb,th-s.B0,pd)*m
         return over(over(o,h),s.B[0]*(1-m)+s.B[1]*m)
-EY={'A':[(500,392),(560,391)],'st':[(502,300),(558,299)],'side':[]}
+EY={'A':[(494,386),(560,386)],'st':[(500,298),(559,298)],'side':[]}
+def lids(im,kind,c):
+    im=im.copy()
+    for ex,ey in EY[kind]:
+        x0,y0=ex-26,ey-24;R=im[y0:y0+48,x0:x0+52];n=4;sk=im[ey-1:ey+8,526:534,:3].reshape(-1,3).mean(0)
+        X,Y=grid(48,52);X=X-26;Y=Y-24;edge=mix(-11,9,c)-(X/17)**2*3*(2*c-1)*-1*-1
+        m=(1-ss(.8,1.08,np.sqrt((X/18.5)**2+((Y)/14.5)**2)))*(1-ss(-1,1,Y-edge))
+        l=np.exp(-((Y-edge)/1.5)**2)*(1-ss(14,18,np.abs(X)))*.85
+        for w,col in((m,sk),(l,np.array([62,78,98],f32))):R[...,:3]=R[...,:3]*(1-w[...,None])+col.astype(f32)*w[...,None]
+    return im
 def life(im,t,kind,br=1):
     """breathing + hair sway + blink"""
     h,w=im.shape[:2];X,Y=grid(h,w);sx=np.zeros_like(X);sy=np.zeros_like(X)
@@ -199,9 +208,7 @@ def life(im,t,kind,br=1):
     if kind=='side':
         g=np.exp(-((X-290)/50)**2-((Y-470)/90)**2);sx+=np.sin(t*1.9)*5*g
     bl=(t+.6)%3.3;q=1-abs(bl-.1)/.1 if bl<.2 else 0
-    if q>0:
-        for ex,ey in EY[kind]:
-            g=np.exp(-((X-ex)/24)**4)*np.exp(-(np.maximum(0,np.abs(Y-ey-6)-4)/22)**4);sy+=(Y-(ey+9))*g*(q*3.4)
+    if q>0 and EY[kind]:im=lids(im,kind,min(1,q*1.5))
     return remap(im,X+sx,Y+sy)
 def rep(t,p=3):
     q=(t%p)/p;return io(q/.42) if q<.42 else 1 if q<.52 else 1-io((q-.52)/.43) if q<.95 else 0
@@ -214,7 +221,7 @@ def figure(T):
     if T<17.5:t=T-13;k=io(pr(t,.7,1.7));return life(M('front')(k,.15+.4*k),T,'A',0 if .5<t<2.6 else .6)
     if T<22:t=T-17.5;k=1-io(pr(t,.6,2.7));return life(M('front')(k,.15+.3*k),T,'A',.5)
     if T<28:
-        t=T-22;k=io(pr(t,.2,1.3));a=io(pr(t,.7,1.1))*(1-io(pr(t,3.1,.8)))
+        t=T-22;k=io(pr(t,.2,1.1));a=io(pr(t,1.2,.9))*(1-io(pr(t,3.1,.8)))
         if t>4.2:k=1-io(pr(t,4.2,1.4))
         if a<=0:return life(M('side')(k),T,'side')
         A=M('side')(k);return morph(A,premul(load('sideX')),XT+FIX,XX+FIX,a,io(pr(a,.44,.12))*io(pr(k,.9,.1)))
