@@ -116,7 +116,7 @@ def stand(one=False):
     if one:
         o=load('oneB');m=poly(o.shape,par);p.pA=p.pB=fill(o,cv2.dilate(m,np.ones((9,9))),load('stT'),poly(o.shape,pbr));p.arms=[R];p.LA=[p.LA[1]];p.LB=[p.LB[1]]
     return p
-def sidep():
+def sidep(plate=False):
     pa=[(362,560),(368,505),(385,484),(402,478),(432,488),(460,518),(472,560),(459,628),(487,548),(468,522),(462,455),(555,455),(555,530),(528,540),(511,620),(504,690),(480,742),(462,754),(440,747),(413,715),(393,660),(384,605)]
     pb=[(360,50),(420,58),(443,90),(445,115),(431,141),(429,180),(441,262),(440,300),(438,400),(433,440),(446,480),(465,520),(465,550),(442,582),(415,594),(390,582),(368,540),(363,500),(376,400),(387,300),(383,160),(362,135),(352,100)]
     pf=[(425,55),(505,55),(505,145),(470,170),(468,266),(441,266),(429,180),(431,141),(445,116),(443,88)]
@@ -124,6 +124,7 @@ def sidep():
     X,Y=grid(*sh[:2]);keep=1-ss(48,62,np.hypot(X-412,Y-528))
     p=Press('sideB','sideT',[dict(pa=pa,pb=pb,a=Sk((405,530),(455,712),(500,545)),b=sb,way=-1,sh=.5)],([0,2000],[0,0]),keep,(.02,.08))
     T=load('sideT');mf=poly(sh,pf);far=premul(mul(T,mf));m2=cv2.dilate(np.maximum(mf,p.mB[0]),np.ones((3,3)));p.pB=fill(T,m2,load('sideB'),p.mA[0]);p.pA=fill(load('sideB'),cv2.dilate(p.mA[0],np.ones((3,3))),T,np.maximum(mf,p.mB[0]),keep)
+    if plate:return p.pB
     A=p.arms[0]
     def f(k,g=0):
         o=p.body(k);d=sk_mix(A['a'],A['b'],k,-1,.5);fa=io(pr(k,.86,.13))
@@ -133,6 +134,7 @@ def sidep():
         if m>0:L=L+warp_arm(p.LB[0],sb,d)*m
         return over(o,L)
     return f
+sidep.plates=lambda:sidep(True)
 def tps(src,dst):
     src=np.array(src,float);dst=np.array(dst,float);n=len(src);K=lambda r2:np.where(r2>0,r2*np.log(r2+1e-9),0)
     d=((src[:,None]-src[None])**2).sum(2);Pm=np.c_[np.ones(n),src];A=np.zeros((n+3,n+3));A[:n,:n]=K(d)+np.eye(n)*50;A[:n,n:]=Pm;A[n:,:n]=Pm.T
@@ -154,6 +156,8 @@ SA=[(470,512),(595,512),(530,585),(430,605),(636,605),(248,640),(825,640),(290,4
 SB=[(477,472),(590,472),(530,550),(430,558),(636,558),(255,600),(825,598),(295,378),(783,375),(530,688),(455,683),(612,683),(530,735),(530,468),(500,390),(560,390),(530,260)]+SA[17:]
 XT=[(412,725),(523,725),(412,683),(535,680),(550,590),(415,592),(450,450),(487,437),(508,380),(445,262),(408,105),(455,110),(418,320),(330,540),(320,350),(376,853),(776,850),(560,810),(330,580),(330,700),(340,900),(340,1250),(620,1250),(800,1200),(850,1265),(620,930)]
 XX=[(478,685),(560,715),(477,658),(590,630),(597,550),(455,575),(480,455),(522,425),(537,378),(455,253),(340,118),(437,108),(390,320),(350,545),(345,350),(392,800),(776,866),(565,805)]+XT[18:]
+_a=[i for i,(x,y) in enumerate(XT) if y>400]
+XT2=[XT[i] for i in _a]+[(470,360),(400,260),(300,460),(508,400),(350,925),(480,930),(620,930),(780,935)]+FIX;XX2=[XX[i] for i in _a]+[(500,358),(430,258),(322,462),(537,398),(350,925),(480,930),(620,930),(780,935)]+FIX
 class Top:
     def __init__(s):
         im=load('top');s.L=[(poly(im.shape,[(80,440),(535,440),(556,457),(574,470),(576,640),(520,612),(80,600)]),(585,535),1,np.pi),(poly(im.shape,[(1376,440),(925,440),(903,457),(884,470),(882,640),(938,612),(1376,600)]),(872,535),-1,0)]
@@ -189,6 +193,112 @@ class Kneel:
         if m<1:h=s.bar(s.HA,s.pa,th-s.A0,pd)*(1-m)
         if m>0:h=h+s.bar(s.HB,s.pb,th-s.B0,pd)*m
         return over(over(o,h),s.B[0]*(1-m)+s.B[1]*m)
+# ---- v3: one fixed body plate per scene; the arm is one continuous painted shape, hand + weight is one rigid sprite
+SK=np.array([225,239,251],f32);PE=np.array([199,222,250],f32);OL=np.array([104,131,154],f32)
+_r=np.random.RandomState(3);NZ=cv2.GaussianBlur(_r.randn(1456,1456).astype(f32),(0,0),7);NZ=NZ/NZ.std()*.8+_r.randn(1456,1456).astype(f32)*.7
+def seg(X,Y,a,b):
+    d=b-a;l=np.hypot(*d);d=d/l;x=X-a[0];y=Y-a[1];return x*d[0]+y*d[1],-x*d[1]+y*d[0],l
+def smin(a,b,k):h=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-h)+a*h-k*h*(1-h)
+def tube(X,Y,a,b,wp,wn):
+    U,V,l=seg(X,Y,a,b);t=np.linspace(0,1,len(wp));u_=np.clip(U/l,0,1);tt=u_*(len(wp)-1)
+    # smooth interpolation of the width profile, different on both sides
+    def P(w):
+        i=np.minimum(tt.astype(int),len(w)-2);f=tt-i;w=np.array([2*w[0]-w[1]]+list(w)+[2*w[-1]-w[-2]],f32);p0,p1,p2,p3=w[i],w[i+1],w[i+2],w[i+3]
+        return p1+.5*f*(p2-p0+f*(2*p0-5*p1+4*p2-p3+f*(3*(p1-p2)+p3-p0)))
+    w=np.where(V>0,P(wp),P(wn));o=np.maximum(np.maximum(-U,U-l),0);return np.hypot(o,V)-w,U,V,l
+def arm(shape,S,E,W,side,sc=1,pit=None,cap=1,g=0,ww=18.8,up=None,fo=None,shade=1):
+    """side=+1/-1: which side of the upper arm (in its own frame) is the underside"""
+    S,E,W=[np.array(v,float) for v in(S,E,W)];h,w=shape[:2];P=np.array([S,E,W]+([pit] if pit is not None else []));m=70
+    x0,y0=np.maximum(P.min(0)-m,0).astype(int);x1,y1=np.minimum(P.max(0)+m,[w,h]).astype(int)
+    X,Y=np.meshgrid(np.arange(x0,x1,dtype=f32),np.arange(y0,y1,dtype=f32))
+    top,bot=up or((37,38,33,29,27),(38,35,34,31,29));top=np.array(top)*sc;bot=np.array(bot)*sc
+    d1,U,V,l=tube(X,Y,S,E,bot if side>0 else top,top if side>0 else bot)
+    ins,out=fo or((25,25,23,20.5,ww/sc),(30,29,24,20.5,ww/sc));ins=np.array(ins)*sc;out=np.array(out)*sc
+    a=u(np.arctan2(*(E-S)[::-1]));b=u(np.arctan2(*(W-E)[::-1]));cr=a[0]*b[1]-a[1]*b[0];fl=float(np.clip(1-(a@b),0,1.2))
+    d2,U2,V2,l2=tube(X,Y,E,W,ins if cr>0 else out,out if cr>0 else ins)
+    n=(a-b);n=n/(np.hypot(*n)+1e-6);oc=E+n*13*sc*fl;d3=np.hypot(X-oc[0],Y-oc[1])-19*sc
+    d=smin(smin(d1,d2,5),d3,12+22*fl)
+    if pit is not None:
+        pn=np.array([-a[1],a[0]])*side;inw=np.array([side*-1.,0])*sc;q=[S+a*l*.13+pn*33*sc,np.array(pit,float),np.array(pit,float)+inw*25,S+inw*22];c=sum(q)/4;dt=np.full(X.shape,-1e9,f32)
+        for i in range(4):
+            p,r=q[i],q[(i+1)%4];e=r-p;N=np.array([e[1],-e[0]])/np.hypot(*e);N=N if N@(c-p)<0 else -N;dt=np.maximum(dt,(X-p[0])*N[0]+(Y-p[1])*N[1])
+        d=smin(d,dt,9)
+    al=np.clip(.5-d,0,1);dw=np.hypot(X-W[0],Y-W[1]);ew=u(np.arctan2(*(W-E)[::-1]));al=al*(1-ss(7,11,(X-W[0])*ew[0]+(Y-W[1])*ew[1]))
+    un=ss(-2,34*sc,V*side)*(1-ss(l*.5,l*.95,U))*ss(-20,10,U);el=np.exp(-((X-oc[0])**2+(Y-oc[1])**2)/(24*sc)**2)
+    pe=np.clip(.62*un+.45*el+.25*np.exp(-(d/9)**2),0,1)*shade
+    c=SK+(PE-SK)*pe[...,None]+NZ[:X.shape[0],:X.shape[1]][...,None]
+    li=np.exp(-((d+1.3)/1.5)**2)*.92
+    if cap<1:li*=1-(1-cap)*(1-ss(2,22,U))*(d2>6)
+    # elbow crease continues the inside line of the forearm
+    if fl>.25:
+        s2=1 if cr>0 else -1;cv=np.abs(V2*s2-(ins[0]-3*sc)-(U2/(30*sc))*0+((U2-14*sc)/(26*sc))**2*5*sc);li=np.maximum(li,np.exp(-(cv/1.3)**2)*.7*ss(-22*sc,-4*sc,U2)*(1-ss(14*sc,24*sc,U2))*(d1<2)*min(1,(fl-.25)*2.5))
+    c=c+(OL-c)*li[...,None]
+    if g:
+        gw=np.exp(-((U-l*.27)/(58*sc))**2-((V)/(27*sc))**2)*g*(1-li);c=c+(np.array([111,105,224],f32)-c)*gw[...,None]
+    o=np.zeros((h,w,4),f32);o[y0:y1,x0:x1,:3]=c*al[...,None];o[y0:y1,x0:x1,3]=al;return o
+def shift(im,dx,dy):return cv2.warpAffine(im,np.array([[1,0,dx],[0,1,dy]],f32),(im.shape[1],im.shape[0]),flags=cv2.INTER_CUBIC)
+def cut(im,p):return mul(im,1-poly(im.shape,p))
+def hand(im,p,yw):
+    m=poly(im.shape,p)*(1-ss(yw+1,yw+10,grid(*im.shape[:2])[1]));return premul(mul(im,m))
+class Pair:
+    """front views"""
+    def __init__(s,img,edges,hands,wr,S,poses,pit,sc,one=False):
+        im=load(img);h=load(hands[0]);s.sh=im.shape;c=im
+        for e in edges:c=cut(c,e)
+        s.b=premul(c);s.H=[hand(h,p,y[1]) for p,y in zip(hands[1],wr)];s.wr=wr;s.S=[np.array(q,float)-[0,3] for q in S];s.P=poses;s.pit=pit;s.sc=sc;s.one=one
+    def __call__(s,k,g=0,up=0,plate=None):
+        o=np.zeros(s.sh,f32);c=[]
+        for i in((1,) if s.one else(0,1)):
+            S=np.array(s.S[i],float);p,q=s.P[i];D=sk_mix(Sk(S,*p),Sk(S,*q),k,1 if i==0 else -1);v=np.array([0,-up]);W=D.W+v*.72;S=S+v+[0,-5*k]
+            E=D.E+v*.85+[0,-5*k];o=over(o,arm(s.sh,S,E,W,-1 if i==0 else 1,s.sc,np.array(s.pit[i])+v*.8,1,g));c.append(shift(s.H[i],*(W-s.wr[i])))
+        o=over(o,s.b if plate is None else plate)
+        for q in c:o=over(o,q)
+        return o
+def seat():
+    e1=[(459,509),(451,545),(445,575),(438,600),(431,619),(388,619),(388,700),(180,700),(180,330),(440,330),(451,500)]
+    e2=[(605,514),(611,550),(618,580),(625,600),(632,619),(678,619),(684,700),(900,700),(900,330),(690,330),(650,420),(640,480),(632,507),(618,517)]
+    h=[[(215,360),(390,360),(390,470),(215,470)],[(700,360),(880,360),(880,470),(700,470)]]
+    return Pair('A',[e1,e2],('A',h),[(289.5,456),(795.5,456)],[(443,551),(620,551)],[(((273,611)),(289.5,456)),((389,342),(394,150))],None,1)
+def seat2():
+    p=seat.__wrapped__() if hasattr(seat,'__wrapped__') else seat();p.P=[(((273,612),(289.5,456)),((389,340),(394,150))),(((811,612),(795.5,456)),((680,340),(690,150)))];p.pit=[(431,614),(633,614)];return p
+def stand2(one=False):
+    e1=[(467,414),(460,455),(453,477),(446,496),(441,510),(400,530),(260,570),(230,560),(230,250),(440,250),(459,404)]
+    e2=[(602,417),(607,460),(613,480),(619,494),(625,510),(690,530),(800,570),(850,560),(850,250),(690,250),(650,330),(640,390),(630,410),(616,419)]
+    h=[[(240,270),(410,270),(410,376),(240,376)],[(670,270),(840,270),(840,376),(670,376)]]
+    return Pair('oneB' if one else 'stB',[e2] if one else [e1,e2],('stB',h),[(311.5,363),(762.5,363)],[(451,453),(616,453)],
+      [(((297,505),(311.5,363)),((388,272),(388,112))),(((776,505),(762.5,363)),((678,272),(688,112)))],[(442,506),(625,506)],.92,one)
+class Side:
+    def __init__(s):
+        pl=sidep.plates();T=load('sideT');sh=s.sh=T.shape;b=pl.copy()
+        X,Y=grid(*sh[:2]);e=np.hypot((X-416)/52,(Y-538)/np.where(Y>538,59,51));q=(e-1)*54
+        F=np.dstack([SK+(PE-SK)*(np.exp(-(q/14)**2)*.35)[...,None],np.ones(sh[:2],f32)]);low=ss(498,506,Y)
+        b=over(F*poly(sh,[(372,484),(395,476),(425,477),(450,494),(462,515),(462,560),(372,560),(367,520)])[...,None],b);b=over(b,F*(np.clip(.5-q,0,1)*low)[...,None])
+        l=np.exp(-(q/1.5)**2)*.9*low;b=over(b,np.dstack([OL*l[...,None],l]))
+        cb=poly(sh,[(300,565),(369,565),(375,600),(380,660),(388,700),(396,738),(388,772),(379,800),(374,825),(372,850),(372,905),(300,905)]);X_=load('sideX');s.c=premul(mul(X_,poly(sh,[(300,565),(371,565),(376,650),(381,740),(384,850),(384,907),(300,907)])));s.b0=b;s.b=b*(1-cb[...,None])
+        s.h=hand(T,[(360,50),(420,58),(443,90),(445,115),(428,138),(426,170),(360,170)],143);s.w=np.array([407.,152.])
+    def __call__(s,k,a=0,g=0):
+        b=s.b
+        if a<=0:b=s.b0
+        if a>0:pa=np.array(XT2,float);b=remap(b,*tps(mix(pa,np.array(XX2,float),a),pa)(*b.shape[:2]))
+        S=mix(np.array([415.,533.]),np.array([453.,520.]),a);D=sk_mix(Sk((415,533),(452,712),(497,548)),Sk((415,533),(420,332),(410,152)),k,-1,.45)
+        v=S-[415,533];E=D.E+v*mix(1,-.1,a)*(a>0);W=D.W+np.array([-58,6])*a;far=np.array([42.,4.])*io(pr(k,.55,.45))+np.array([30.,0])*a
+        up=((45,40,34,30,28),(45,41,35,31,28));o=arm(s.sh,S+far*.7,E+far*.9,W+far,1,1,None,1,0,17,up);o=over(o,shift(s.h,*(W+far-s.w)));o=over(over(o,s.c),b) if a>0 else over(o,b)
+        o=over(o,arm(s.sh,S,E,W,1,1,None,0,g,17,up));return over(o,shift(s.h,*(W-s.w)))
+class Kneel2:
+    def __init__(s):
+        A=load('kB');sh=s.sh=A.shape
+        ha=poly(sh,[(538,288),(640,288),(705,318),(720,365),(1306,828),(1262,876),(660,442),(618,420),(616,386),(609,369),(565,364),(548,335)])
+        s.b=premul(cut(mul(A,1-cv2.dilate(ha,np.ones((9,9)))),[(640,280),(640,560),(545,560),(535,512),(546,499),(555,484),(559,468),(559,452),(552,438),(545,360),(530,350),(530,280)]))
+        X,Y=grid(*sh[:2]);J=np.array([696.,405.]);d=u(np.radians(38.7));q=(X-J[0])*d[0]+(Y-J[1])*d[1];im=mul(A,ha);s.J=J;s.r0=np.radians(6.2)
+        fr=premul(mul(im,1-ss(-1,1,q+4)));c,n=np.cos(-s.r0),np.sin(-s.r0);x=X-J[0];y=Y-J[1];fr=remap(fr,J[0]+c*x-n*y,J[1]+n*x+c*y)
+        base=poly(sh,[(1258,868),(1262,848),(1306,848),(1310,870),(1390,890),(1390,970),(1220,970),(1220,905),(1258,905)]);s.base=premul(mul(A,base))
+        s.bar=over(premul(mul(im,ss(-1,1,q+4)*(1-base))),fr);s.pv=np.array([1276.,868.]);v=np.array([584.,371.])-J;c,n=np.cos(s.r0),np.sin(s.r0);s.w=J+[c*v[0]-n*v[1],n*v[0]+c*v[1]]
+        s.b=mul(s.b,1);s.b=s.b*(1-base[...,None])
+    def __call__(s,k):
+        r=np.radians(17.6)*k;X,Y=grid(*s.sh[:2]);x=X-s.pv[0];y=Y-s.pv[1];c,n=np.cos(-r),np.sin(-r);bar=remap(s.bar,s.pv[0]+c*x-n*y,s.pv[1]+n*x+c*y)
+        v=s.w-s.pv;c,n=np.cos(r),np.sin(r);W=s.pv+[c*v[0]-n*v[1],n*v[0]+c*v[1]];S=np.array([492.,392.]);l1,l2=166.,160.;d=W-S;L=min(np.hypot(*d),l1+l2-2)
+        g=np.arctan2(d[1],d[0]);q=np.arccos(np.clip((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1));E=S+u(g+q)*l1
+        o=arm(s.sh,S,E,W,1,.88,None,1,0,16.5);o=over(o,s.b);return over(over(o,bar),s.base)
 EY={'A':[(494,386),(560,386)],'st':[(500,298),(559,298)],'side':[]}
 def lids(im,kind,c):
     im=im.copy()
@@ -213,22 +323,26 @@ def life(im,t,kind,br=1):
 def rep(t,p=3):
     q=(t%p)/p;return io(q/.42) if q<.42 else 1 if q<.52 else 1-io((q-.52)/.43) if q<.95 else 0
 @lru_cache(None)
-def M(n):return dict(front=front,stand=stand,one=lambda:stand(True),side=sidep,top=Top,wrist=Wrist,kneel=Kneel)[n]()
+def M(n):return dict(front=seat2,stand=stand2,one=lambda:stand2(True),side=Side,top=Top,wrist=Wrist,kneel=Kneel2)[n]()
 def figure(T):
     if T<4:t=T;return life(M('front')(rep(t+.1,2.9),.5*io(pr(t,.9,.7))),T,'A')
-    if T<8.5:t=T-4;return life(M('side')(0),T,'side')
+    if T<8.5:return life(premul(load('sideB')),T,'side')
     if T<13:t=T-8.5;return M('top')(io(pr(t,1.7,.9)))
     if T<17.5:t=T-13;k=io(pr(t,.7,1.7));return life(M('front')(k,.15+.4*k),T,'A',0 if .5<t<2.6 else .6)
     if T<22:t=T-17.5;k=1-io(pr(t,.6,2.7));return life(M('front')(k,.15+.3*k),T,'A',.5)
     if T<28:
         t=T-22;k=io(pr(t,.2,1.1));a=io(pr(t,1.2,.9))*(1-io(pr(t,3.1,.8)))
         if t>4.2:k=1-io(pr(t,4.2,1.4))
-        if a<=0:return life(M('side')(k),T,'side')
-        A=M('side')(k);return morph(A,premul(load('sideX')),XT+FIX,XX+FIX,a,io(pr(a,.44,.12))*io(pr(k,.9,.1)))
+        return life(M('side')(k,a),T,'side')
     if T<34:
         t=T-28;w=io(pr(t,.4,.7))*(1-io(pr(t,3.1,.8)));k=io(pr(t,4.2,1.4))
-        if w>0:return life(morph(premul(load('A')),premul(load('shrug')),SA+FIX,SB+FIX,w),T,'A',0)
-        return life(M('front')(k),T,'A',.5)
+        p=M('front')
+        if w>0:
+            sh=p.sh;X,Y=grid(*sh[:2]);f=(1-ss(.8,1.05,np.hypot((X-530)/62,(Y-402)/60)))*ss(.2,.8,w);q=p.b*(1-f[...,None])+premul(load('shrug'))*f[...,None]
+            q0=q;hd=poly(sh,[(420,220),(670,220),(670,400),(640,520),(598,512),(592,440),(578,430),(564,450),(545,464),(530,469),(515,464),(497,450),(482,430),(482,466),(455,466),(420,400)]);i=[j for j,(x,y) in enumerate(SA) if 425<x<640 or y>880];pa=np.array([SA[j] for j in i]+FIX,float);pb=np.array([SB[j] for j in i]+FIX,float);q=remap(q,*tps(mix(pa,pb,w),pa)(*sh[:2]))
+            q=over(q,q0*hd[...,None])
+            return life(p(0,0,42*w,q),T,'A',0)
+        return life(p(k),T,'A',.5*io(pr(t,3.9,.8)))
     if T<40:t=T-34;return M('wrist')(io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))))
     if T<43.5:return M('kneel')(rep(T-40,3.2))
     if T<47:return life(M('front')(rep(T-43.5,3.1)),T,'A',.4)
