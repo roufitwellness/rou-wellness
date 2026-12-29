@@ -260,13 +260,13 @@ def seat():
     h=[[(215,360),(390,360),(390,470),(215,470)],[(700,360),(880,360),(880,470),(700,470)]]
     return Pair('A',[e1,e2],('A',h),[(289.5,456),(795.5,456)],[(443,551),(620,551)],[(((273,611)),(289.5,456)),((389,342),(394,150))],None,1)
 def seat2():
-    p=seat.__wrapped__() if hasattr(seat,'__wrapped__') else seat();p.P=[(((273,612),(289.5,456)),((389,340),(394,150))),(((811,612),(795.5,456)),((680,340),(690,150)))];p.pit=[(431,614),(633,614)];return p
+    p=seat.__wrapped__() if hasattr(seat,'__wrapped__') else seat();p.P=[(((272,564),(277,408)),((389,340),(394,150))),(((791,564),(786,408)),((680,340),(690,150)))];p.pit=[(431,614),(633,614)];return p
 def stand2(one=False):
     e1=[(467,414),(460,455),(453,477),(446,496),(441,510),(400,530),(260,570),(230,560),(230,250),(440,250),(459,404)]
     e2=[(602,417),(607,460),(613,480),(619,494),(625,510),(690,530),(800,570),(850,560),(850,250),(690,250),(650,330),(640,390),(630,410),(616,419)]
     h=[[(240,270),(410,270),(410,376),(240,376)],[(670,270),(840,270),(840,376),(670,376)]]
     return Pair('oneB' if one else 'stB',[e2] if one else [e1,e2],('stB',h),[(311.5,363),(762.5,363)],[(451,453),(616,453)],
-      [(((297,505),(311.5,363)),((388,272),(388,112))),(((776,505),(762.5,363)),((678,272),(688,112)))],[(442,506),(625,506)],.92,one)
+      [(((296,464),(301,322)),((388,272),(388,112))),(((771,464),(766,322)),((678,272),(688,112)))],[(442,506),(625,506)],.92,one)
 class Side:
     def __init__(s):
         pl=sidep.plates();T=load('sideT');sh=s.sh=T.shape;b=pl.copy()
@@ -280,7 +280,7 @@ class Side:
         b=s.b
         if a<=0:b=s.b0
         if a>0:pa=np.array(XT2,float);b=remap(b,*tps(mix(pa,np.array(XX2,float),a),pa)(*b.shape[:2]))
-        S=mix(np.array([415.,533.]),np.array([453.,520.]),a);D=sk_mix(Sk((415,533),(452,712),(497,548)),Sk((415,533),(420,332),(410,152)),k,-1,.45)
+        S=mix(np.array([415.,533.]),np.array([453.,520.]),a);D=sk_mix(Sk((415,533),(522,566),(527,412)),Sk((415,533),(420,332),(410,152)),k,-1,-.12)
         v=S-[415,533];E=D.E+v*mix(1,-.1,a)*(a>0);W=D.W+np.array([-58,6])*a;far=np.array([42.,4.])*io(pr(k,.55,.45))+np.array([30.,0])*a
         up=((45,40,34,30,28),(45,41,35,31,28));o=arm(s.sh,S+far*.7,E+far*.9,W+far,1,1,None,1,0,17,up);o=over(o,shift(s.h,*(W+far-s.w)));o=over(over(o,s.c),b) if a>0 else over(o,b)
         o=over(o,arm(s.sh,S,E,W,1,1,None,0,g,17,up));return over(o,shift(s.h,*(W-s.w)))
@@ -326,7 +326,7 @@ def rep(t,p=3):
 def M(n):return dict(front=seat2,stand=stand2,one=lambda:stand2(True),side=Side,top=Top,wrist=Wrist,kneel=Kneel2)[n]()
 def figure(T):
     if T<4:t=T;return life(M('front')(rep(t+.1,2.9),.5*io(pr(t,.9,.7))),T,'A')
-    if T<8.5:return life(premul(load('sideB')),T,'side')
+    if T<8.5:return life(M('side')(0),T,'side')
     if T<13:t=T-8.5;return M('top')(io(pr(t,1.7,.9)))
     if T<17.5:t=T-13;k=io(pr(t,.7,1.7));return life(M('front')(k,.15+.4*k),T,'A',0 if .5<t<2.6 else .6)
     if T<22:t=T-17.5;k=1-io(pr(t,.6,2.7));return life(M('front')(k,.15+.3*k),T,'A',.5)

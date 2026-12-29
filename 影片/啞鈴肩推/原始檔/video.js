@@ -42,8 +42,8 @@ function sTitle(t){stage('#F6DFE0');fig(220,566,.6,GF);
 function s1(t){stage();stepHead('1','坐穩、準備',t);const X=174,Y=540,U=.62;fig(X,Y,U,GS);
  const p1=pr(t,1,.5),p2=pr(t,1.7,.5),p3=pr(t,2.4,.5);
  const tag=(s,x,y,tx,ty,p,al)=>{if(p<=0)return;ctx.save();ctx.globalAlpha*=eo(p);ln([[x,y],mp([x,y],[tx,ty],eo(p))],C.acc,3);ctx.fillStyle=C.acc;ctx.fill(ell(x,y,9,9));ctx.font=`500 38px ${SANS}`;const w=ctx.measureText(s).width+48,bx=al=='r'?tx:tx-w;pill(bx,ty-34,w,68,'#FFFDF9',C.rose);T(s,bx+w/2,ty+2,38);ctx.restore()};
- tag('手腕打直',X+520*U,Y+552*U,720,690,p2,'r');tag('背靠椅背',X+366*U,Y+760*U,300,1110,p1,'l');tag('雙腳踩穩',X+830*U,Y+1225*U,800,1200,p3,'r');
- two('背靠椅背，雙腳踩穩地板','啞鈴舉到肩膀高度，手腕打直',t,.6,1.7)}
+ tag('手腕打直',X+533*U,Y+418*U,745,700,p2,'r');tag('背靠椅背',X+366*U,Y+760*U,300,1110,p1,'l');tag('雙腳踩穩',X+830*U,Y+1225*U,800,1200,p3,'r');
+ two('背靠椅背，雙腳踩穩地板','啞鈴舉到肩膀前側，手腕打直',t,.6,1.7)}
 function s2(t){stage();stepHead('2','手肘往前收一點',t);const m=io(pr(t,1.7,.9)),X=16,Y=590,U=.72,sy=Y+535*U;
  for(const q of[-1,1]){const sx=q<0?X+585*U:X+872*U;ctx.save();ctx.setLineDash([12,14]);ln([[sx+q*60,sy],[sx+q*395,sy]],C.bad,5,.75*(.35+.65*m));ctx.restore();
   if(m>.02){ctx.save();ctx.globalAlpha*=m;const p=new Path2D(),a=Math.PI/6*m;p.moveTo(sx,sy);p.arc(sx,sy,330,q>0?0:Math.PI,q>0?-a:Math.PI+a,q>0);p.closePath();ctx.fillStyle='rgba(47,111,94,.18)';ctx.fill(p);ctx.restore()}}
@@ -58,9 +58,9 @@ function s3(t){stage();stepHead('3','吐氣，往上推',t);fig(220,558,.6,GF);
  breath(t,1,pr(t,.4,.4));const p=pr(t,.8,1.3);for(const x of[150,930])arrow(seg([x,1000],[x,800]),C.acc,8,p*(t>.8));
  two('推到手臂伸直，肋骨不往前頂','肩胛骨會自然跟著往上轉',t,.6,2)}
 function s4(t){stage('#E9EDF1');stepHead('4','吸氣，慢慢放',t);const Y=558+400*.6;fig(220,558,.6,GF);breath(t,0,pr(t,.4,.4));
- for(const x of[150,930])arrow(seg([x,900],[x,1090]),C.leg,8,pr(t,.7,2.2)*(t>.7));
- const p=pr(t,2.4,.5);ctx.save();ctx.setLineDash([12,12]);ln([[W/2-330*eo(p),Y+62],[W/2+330*eo(p),Y+62]],C.ok,p>0?4:0.001,p);ctx.restore();ctx.save();ctx.globalAlpha*=p;T('肩膀高度',905,Y+30,36,{c:C.ok});ctx.restore();
- two('控制著回到肩膀高度','不要讓重量直接掉下來',t,.6,1.7)}
+ for(const x of[150,930])arrow(seg([x,935],[x,1120]),C.leg,8,pr(t,.7,2.2)*(t>.7));
+ const p=pr(t,2.4,.5);ctx.save();ctx.setLineDash([12,12]);ln([[W/2-330*eo(p),558+561*.6],[W/2+330*eo(p),558+561*.6]],C.ok,p>0?4:0.001,p);ctx.restore();ctx.save();ctx.globalAlpha*=p;T('肩膀高度',905,558+561*.6-32,36,{c:C.ok});ctx.restore();
+ two('慢慢放到手肘約肩膀高度','手肘彎曲略小於 90 度',t,.6,1.7)}
 function rows(t,a){const y0=1318,L=['怎麼看','為什麼','怎麼改'],tt=[.5,1.5,3.1];a.forEach((s,i)=>rise(pr(t,tt[i],.45),()=>{const y=y0+i*92,ok=i==2;ctx.fillStyle=ok?C.okbg:'#FFFDF9';ctx.globalAlpha*=.96;ctx.fill(rr(100,y,880,80,24));if(ok){ctx.strokeStyle=C.ok;ctx.lineWidth=2.5;ctx.stroke(rr(100,y,880,80,24))}pill(118,y+13,136,54,ok?C.ok:i?C.mut:C.bad);T(L[i],186,y+42,33,{c:'#fff'});T(s,276,y+42,38,{al:'left'})}))}
 function mHead(n,title,t){rise(pr(t,.1,.45),()=>{T('錯誤 '+n,W/2,345,36,{c:C.bad,ls:4});T(title,W/2,418,70,{f:SERIF,w:600})})}
 function mState(t){const w=1-io(pr(t,3.1,.8));mark(870,590,52,w<.5,w<.5?pr(t,3.7,.5):pr(t,.5,.5));return w}
