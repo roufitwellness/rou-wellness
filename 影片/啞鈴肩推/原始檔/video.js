@@ -80,12 +80,12 @@ function m3(t){const w0=1-io(pr(t,3.1,.8));stageM(w0);mHead('3','手腕往後折
  ctx.save();ctx.globalAlpha*=w;arrow(arcp(jx,jy,295,-Math.PI/2,-Math.PI/2-.8),C.bad,8,pr(t,.7,.6));ctx.restore();
  ctx.save();ctx.globalAlpha*=pr(t,3.8,.4);T('一直線',jx+165,jy+190,40,{c:C.ok});ctx.restore();
  rows(t,['啞鈴跑到手腕的後方','重量沒有疊在前臂上，手腕要硬撐','手腕和前臂保持一直線'])}
-const PL=[['退階','半跪姿斜推'],['標準','坐姿雙手推'],['進階 1','站姿雙手推'],['進階 2','站姿單手推']];
+const PL=[['退階','半跪姿地雷管推'],['標準','坐姿雙手推'],['進階 1','站姿雙手推'],['進階 2','站姿單手推']];
 function ladder(T0){const i=cl(Math.floor(T0/3.5),0,3),f=T0-i*3.5,pos=i+(i<3?0:0);const x=j=>210+j*220,y=j=>1330-j*16;ln([[x(0),y(0)],[x(3),y(3)]],C.line,8);const cur=mix(Math.max(0,i-1),i,io(pr(f,0,.5)));ln([[x(0),y(0)],[x(cur),y(cur)]],C.acc,8);PL.forEach((p,j)=>{const on=j==i,r=on?mix(15,24,back(pr(f,.1,.5))):15;ctx.fillStyle=j<=i?C.acc:'#FFFDF9';ctx.fill(ell(x(j),y(j),r,r));ctx.strokeStyle=j<=i?C.acc:C.rose;ctx.lineWidth=4;ctx.stroke(ell(x(j),y(j),r,r));T(p[0],x(j),y(j)+54,on?36:32,{c:on?C.acc:C.mut})})}
 function pHead(i,t){rise(pr(t,.05,.4),()=>{const p=PL[i];T(p[0],W/2,345,38,{c:i==0?C.ok:C.acc,ls:4});T(p[1],W/2,420,74,{f:SERIF,w:600})})}
 const stP=c=>{ctx.save();ctx.filter='blur(2px)';ctx.globalAlpha*=.75;ctx.fillStyle=c;ctx.fill(ell(W/2,880,385,385));ctx.restore()};
 function p1(t){stP('#E6EEE8');pHead(0,t);fig(33,560,.72,[480,972,470]);
- two('槓子走斜線，不用直直推過頭','先練習身體穩住、不後仰',t,.4,1.1)}
+ two('槓子走斜線，不用直直推過頭','沒有器材，就用較輕的啞鈴坐著推',t,.4,1.1)}
 function p2(t){stP('#F3E3DC');pHead(1,t);fig(W/2-534*.53,528,.53,GF);two('有椅背支撐','先把每一下做得一樣穩',t,.4,1.1)}
 function p3(t){stP('#F6DFE0');pHead(2,t);fig(W/2-534*.54,505,.54,GT);two('少了椅背，更需要全身穩定','重量先減一點，腰一樣不後拱',t,.4,1.1)}
 function p4(t){stP('#F2D9DC');pHead(3,t);fig(W/2-534*.54,505,.54,GT);two('一次一手，身體不歪向一邊','兩邊次數一樣，左右都練到',t,.4,1.1)}
