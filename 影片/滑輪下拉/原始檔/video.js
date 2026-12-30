@@ -45,6 +45,7 @@ function sTitle(t){stage('#F6DFE0');put(W/2-FX*.6,545,.6,GF);
  ['正確動作','常見錯誤','退階・進階'].forEach((s,i)=>rise(pr(t,.9+i*.25,.45),()=>{const w=280,x=(W-3*w-40)/2+i*(w+20);pill(x,1435,w,76,'#FFFDF9',C.rose);T(s,x+w/2,1474,38,{c:C.acc})}))}
 function s1(t){stage();stepHead('1','坐穩、抓握把',t);const U=.6,X=W/2-FX*U,Y=545;put(X,Y,U,GF);
  tag('大腿墊壓穩',X+660*U,Y+822*U,790,960,pr(t,1,.5),'r');tag('雙腳踩穩',X+430*U,Y+1300*U,300,1230,pr(t,1.6,.5),'l');
+{const q=P('WL');tag('掌心朝前',q[0]-4,q[1]-14,270,800,pr(t,2.2,.5),'l')}
  two('器材：滑輪下拉機，先調好大腿墊','手肘彎 90 度舉起，再往上伸直握住',t,.6,2)}
 function s2(t){stage();stepHead('2','身體微微後傾',t);const U=.61,X=W/2-SX*U,Y=545;put(X,Y,U,GS);
  const h=P('hip'),s=P('S'),L=222,p=pr(t,.7,.4),a=Math.atan2(s[1]-h[1],s[0]-h[0]);dash(h,[h[0],h[1]-L],C.mut,4,p);
@@ -87,7 +88,7 @@ function p1(t){stP('#E6EEE8');pHead(0,t);const U=.53;put(W/2-FX*U,522,U,GF);ctx.
 function p2(t){stP('#F3E3DC');pHead(1,t);put(W/2-FX*.53,522,.53,GF);two('身體不跟著往後倒','先把每一下做得一樣穩',t,.4,1.1)}
 const GH=[538,1572,170];
 function p3(t){stP('#F6DFE0');pHead(2,t);put(W/2-538.5*.48,498,.48,GH);two('彈力繩幫忙撐一部分體重','沒有單槓：繼續練滑輪或彈力帶下拉',t,.4,1.1)}
-function p4(t){stP('#F2D9DC');pHead(3,t);put(W/2-538.5*.48,498,.48,GH);two('可先從反握開始（掌心朝自己）','身體不晃，手肘往身體靠近',t,.4,1.1)}
+function p4(t){stP('#F2D9DC');pHead(3,t);put(W/2-538.5*.48,498,.48,GH);two('和滑輪下拉一樣正握，掌心朝前','身體不晃，手肘往身體靠近',t,.4,1.1)}
 function sEnd(t){ctx.save();ctx.globalAlpha*=.8;stage('#F6DFE0');ctx.restore();rise(pr(t,.05,.5),()=>{T('動作做穩了',W/2,285,84,{f:SERIF,w:600,ls:4});T('再加重量',W/2,400,84,{f:SERIF,w:600,ls:4,c:C.acc})});
  put(W/2-FX*.53,548,.53,GF);
  rise(pr(t,.8,.5),()=>{ctx.fillStyle='#FFFDF9';ctx.fill(rr(110,1305,860,138,30));ctx.strokeStyle=C.rose;ctx.lineWidth=2.5;ctx.stroke(rr(110,1305,860,138,30));T('練習時如果疼痛、手麻或無力，先停下來',W/2,1348,38);T('找醫師或物理治療師評估',W/2,1402,38,{c:C.acc})});

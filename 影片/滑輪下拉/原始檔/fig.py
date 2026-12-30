@@ -119,7 +119,7 @@ class SideV:
         o=over(o,arm(s.sh,S,E,W,1,1,None,0,g,17.5,up));o=over(o,h)
         hip=s.PV;return o,dict(S=S,E=E,W=W,bar=B,hip=hip)
 class Hang:
-    PAD=150
+    PAD=150;GW=192.
     def __init__(s):
         e1=[(482,400),(473,424),(463,449),(452,474),(442,496),(430,512),(300,512),(300,0),(440,0),(462,325),(480,362),(491,392),(488,399)]
         e2=[(600,401),(607,424),(616,449),(625,474),(635,497),(648,512),(800,512),(800,0),(640,0),(640,330),(617,350),(608,376),(604,394)]
@@ -127,14 +127,16 @@ class Hang:
         s.b=pad(premul(a));im=cv2.imread(ART+'H.png').astype(f32);bar=np.zeros(a.shape,f32);col=im[52:78,150:350];d=np.abs(col-np.median(im[300:900,:60].reshape(-1,3),0)).max(2);al=np.clip((cv2.GaussianBlur(d,(3,3),0)-14)/22,0,1)
         for x in range(60,1028,200):n=min(200,1028-x);bar[52:78,x:x+n,:3]=col[:,:n]*al[:,:n,None];bar[52:78,x:x+n,3]=al[:,:n]
         e=np.clip(np.minimum(np.arange(1088)-59.5,1028.5-np.arange(1088)),0,1);s.bar=pad(bar*e[None,:,None].astype(f32))
-        s.H=[pad(sprite('H',[(350,36),(430,36),(430,118),(380,118),(368,90)],99)),pad(sprite('H',[(660,36),(742,36),(722,90),(710,118),(660,118)],99))];s.W=[np.array([400.5,99.+s.PAD]),np.array([689.5,99.+s.PAD])]
+        # 握法和滑輪下拉一樣是正握：直接用 F 的手，握距也比照
+        s.W=[np.array([538.5+q*s.GW,101.+s.PAD]) for q in(-1,1)];A,B=Q('F').H
+        s.H=[pad(shift(A,s.W[0][0]-Q('F').hx[0],-116)),pad(shift(B,s.W[1][0]-Q('F').hx[1],-116))]
         s.kn=pad(sprite('HB',[(616,46),(662,46),(662,82),(616,82)]));s.X,s.Y=grid(*s.sh[:2])
     def __call__(s,k,band=False,g=0):
         q=io(k);R=318*k;o=np.zeros(s.sh,f32);J=[]
         for i,sg in((0,-1),(1,1)):
             S=np.array([538.5+sg*mix(88,86,q),mix(440,452,q)-R+s.PAD]);W=s.W[i];sh=1-.17*np.sin(np.pi*min(1,k))**1.5;l1,l2=172*sh,174*sh
             d=np.hypot(*(W-S))
-            if l1+l2<d+1:r=(d+1)/(l1+l2);l1*=r;l2*=r
+            r=(d+.5+7*float(np.logaddexp(0,(l1+l2-d-1)/7)))/(l1+l2);l1*=r;l2*=r   # 從全直到彎曲要漸進
             E=ik(S,W,l1,l2,1 if i==0 else -1);J.append((S,E,W));pit=np.array([538.5+sg*92.5,496-R+s.PAD]);pt=(538.5+sg*52,415-R+s.PAD)
             o=over(o,arm(s.sh,S,E,W,sg,.9,pit,1,g,16.5,None,None,1,(pt,11)))
         b=shift(s.b,0,-R);o=over(o,b)
