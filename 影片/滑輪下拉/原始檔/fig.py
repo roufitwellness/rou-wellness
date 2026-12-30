@@ -98,8 +98,30 @@ class SideV:
         fl=poly(s.sh,[(440,500),(462,499),(476,512),(479,530),(484,545),(487,570),(484,592),(470,600),(445,590)],5)[...,None];b=b*(1-fl)+sk*fl;b=b*(1-m)+t*m;b=b*(1-poly(s.sh,[(442,495),(462,506),(479,517),(492,529),(540,520),(540,470),(442,470)])[...,None])
         # 脖子到胸前的線
         X,Y=grid(*s.sh[:2]);p=[np.array(q,float) for q in((440,496),(452,502),(465,509),(479,518),(488,526))];d=np.min([np.hypot(X-x-np.clip(((X-x)*(x2-x)+(Y-y)*(y2-y))/((x2-x)**2+(y2-y)**2),0,1)*(x2-x),Y-y-np.clip(((X-x)*(x2-x)+(Y-y)*(y2-y))/((x2-x)**2+(y2-y)**2),0,1)*(y2-y)) for (x,y),(x2,y2) in zip(p,p[1:])],0);l=(np.exp(-(d/1.5)**2)*.85).astype(f32)
+        # 馬尾和脖子中間的底色去掉，露出背景
+        lo=b[...,:3].min(2);sat=b[...,:3].max(2)-lo;kb=poly(s.sh,[(350,430),(384,449),(386,470),(385,500),(381,512),(377,530),(372,600),(340,600)],1)*ss(170,225,lo)*(1-ss(20,34,sat));b=b*(1-kb[...,None])
+        tl=lambda y:poly(s.sh,[(200,y),(384,y),(381,480),(374,520),(368,640),(200,640)],1)[...,None];s.tail=tl(434);s.tcut=tl(443)
         s.b=over(b,np.dstack([OL*l[...,None],l]));s.pull=pulley(s.sh,568.)
         s.h=sprite('S',[(530,118),(600,118),(600,185),(584,214),(530,214)],196);s.hw=np.array([554.,196.]);s.hb=np.array([572.,162.]);s.fa=np.arctan2(196-378,554-513)
+    # 三段骨架：骨盆繞髖關節、肋骨繞腰、頭繞脖子。肋骨先轉回骨盆正上方（BEND），再整塊一起後傾，腰才不會拱
+    HP=np.array([475.,862.]);K=np.array([487.,722.]);NK=np.array([414.,486.]);BEND=20.
+    @staticmethod
+    def R(p,c,a):
+        a=np.radians(a);x=p[0]-c[0];y=p[1]-c[1];return c[0]+np.cos(a)*x+np.sin(a)*y,c[1]-np.sin(a)*x+np.cos(a)*y
+    def fwd(s,p,phi,hd):
+        X,Y=p;mk=1-ss(552,590,X)*ss(715,755,Y);wr=(1-ss(640,800,Y))*mk;wh=1-ss(445,505,Y);fr=ss(430,535,X);y0=815-48*fr;wp=(1-ss(0,1,(Y-y0)/(100-28*fr)))*mk
+        q=s.R(p,s.NK,(hd+s.BEND-phi)*wh);q=s.R(q,s.K,-s.BEND*wr);return s.R(q,s.HP,phi*wp)
+    def skin(s,b,phi,hd):
+        h,w=b.shape[:2];X,Y=np.meshgrid(np.arange(0,w+4,4,dtype=f32),np.arange(0,h+4,4,dtype=f32));px,py=X.copy(),Y.copy()
+        for _ in range(40):
+            fx,fy=s.fwd((px,py),phi,hd);px=px+.7*(X-fx);py=py+.7*(Y-fy)
+        gx,gy=grid(h,w);up=lambda m:cv2.remap(m.astype(f32),(gx/4).astype(f32),(gy/4).astype(f32),cv2.INTER_CUBIC);o=remap(b*(1-s.tcut),up(px),up(py))
+        # 馬尾跟著頭，整塊轉
+        fx,fy=[],[];A=np.array([[0,0],[100,0],[0,100]],float);D=[]
+        for p in A:
+            q=s.R(p,s.NK,hd+s.BEND-phi);q=s.R(q,s.K,-s.BEND);D.append(s.R(q,s.HP,phi))
+        M=cv2.getAffineTransform(A.astype(f32),np.array(D,f32));t=cv2.warpAffine(b*s.tail,M,(w,h),flags=cv2.INTER_CUBIC);s.M=M
+        return over(t,o)
     def rot(s,p,a):
         a=np.radians(a);v=np.array(p,float)-s.PV;return s.PV+[np.cos(a)*v[0]+np.sin(a)*v[1],-np.sin(a)*v[0]+np.cos(a)*v[1]]
     def __call__(s,lean=12.,bar=(572,162),roll=0.,g=0):
@@ -109,15 +131,15 @@ class SideV:
             src=[(428,540),(378,545),(376,520),(385,590),(402,630),(436,698),(445,730),(538,722),(539,680),(547,602),(538,570),(478,520),(441,496),(385,492),(487,570),(442,627),(300,330),(400,303),(480,340),(488,408),(470,460),(330,560),(360,440)]+[(470,850),(405,860),(545,805),(700,800),(760,900)]+FIX
             dv=[(26,12),(2,8),(8,8),(-9,8),(-9,6),(-3,1),(0,0),(0,0),(-3,4),(-13,22),(-10,24),(10,22),(27,14),(16,10),(4,18),(6,12),(40,20),(41,18),(41,20),(40,22),(39,20),(26,16),(38,18)]+[(0,0)]*9
             b=tw(b,src,[(x+dx*roll,y+dy*roll) for (x,y),(dx,dy) in zip(src,dv)]);S=S+np.array([26.,12.])*roll
-        X,Y=grid(*s.sh[:2]);w=(1-ss(690,835,Y))*(1-ss(548,590,X)*ss(690,750,Y));t=np.radians(a)*w;x=X-s.PV[0];y=Y-s.PV[1];b=remap(b,s.PV[0]+np.cos(t)*x-np.sin(t)*y,s.PV[1]+np.sin(t)*x+np.cos(t)*y)
-        S=s.rot(S,a);B=np.array(bar,float);l1,l2=188.,187.;off=s.hw-s.hb;W=B+off
+        q=s.fwd(tuple(s.S0),0.,0.);phi=lean-np.degrees(np.arctan2(s.HP[0]-q[0],s.HP[1]-q[1]));hd=lean*.25
+        b=s.skin(b,phi,hd);S=np.array(s.fwd(tuple(S),phi,hd));rib=np.array(s.fwd((478.,632.),phi,hd));pel=np.array(s.fwd((478.,800.),phi,hd));B=np.array(bar,float);l1,l2=188.,187.;off=s.hw-s.hb;W=B+off
         for _ in range(6):
             E=ik(S,W,l1,l2,-1,1.5);fa=np.arctan2(*(W-E)[::-1]);r=((fa-s.fa+np.pi)%(2*np.pi)-np.pi)*.8;c,n=np.cos(r),np.sin(r);W=B+[c*off[0]-n*off[1],n*off[0]+c*off[1]]
         E=ik(S,W,l1,l2,-1,1.5);up=((44,42,35,30,27),(45,41,35,31,27))
         M=cv2.getRotationMatrix2D((float(s.hb[0]),float(s.hb[1])),-np.degrees(r),1);M[:,2]+=B-s.hb;h=cv2.warpAffine(s.h,M.astype(f32),(s.sh[1],s.sh[0]),flags=cv2.INTER_CUBIC)
         o=over(cable(s.sh,(568,66),(B[0]-2,B[1]-38)),s.pull);f=np.array([11.,-2.]);uu=1-float(ss(-90,20,E[1]-S[1]));o=over(o,arm(s.sh,S+f*2.4*uu+np.array([-10.,8.])*(1-uu),E+f*1.2,W+f*.3,1,1,None,1,0,17,up));o=over(o,b)
         o=over(o,arm(s.sh,S,E,W,1,1,None,0,g,17.5,up));o=over(o,h)
-        hip=s.PV;return o,dict(S=S,E=E,W=W,bar=B,hip=hip)
+        hip=s.HP;return o,dict(S=S,E=E,W=W,bar=B,hip=hip,rib=rib,pel=pel,tail=s.M@[340.,520.,1.])
 class Hang:
     PAD=150;GW=192.
     def __init__(s):
@@ -187,7 +209,7 @@ def figure(T):
     if T<4:return fr(T,rep2(T+.05,3.95))
     if T<8.5:return fr(T,0)
     if T<13:
-        t=T-8.5;o,J=Q('S')(mix(1.,12.,io(pr(t,1.0,1.1))),UP);return life2(o,T,'SV',J['S'][0]-90),J
+        t=T-8.5;o,J=Q('S')(mix(1.,12.,io(pr(t,1.0,1.1))),UP);return life2(o,T,'SV',J['tail'][0]),J
     if T<17.5:return fr(T,io(pr(T-13,.8,1.8)))
     if T<22:return fr(T,1-io(pr(T-17.5,.7,2.7)))
     if T<28:
@@ -197,7 +219,7 @@ def figure(T):
     if T<34:
         t=T-28;w=io(pr(t,.4,.7))*(1-io(pr(t,3.1,.8)));k=.22*io(pr(t,.6,.9));k=mix(k,1,io(pr(t,4.1,1.2)));return fr(T,k,lift=40*w,strain=io(pr(w,.2,.6)))
     if T<40:
-        t=T-34;p=io(pr(t,.2,1.25));p=p*p*(2-p);z=io(pr(t,3.1,.9));up=np.array(UP,float);bad=np.array([548.,604.]);ok=np.array([540.,527.]);B=mix(mix(up,bad,p),ok,z);o,J=Q('S')(12.,B,roll=io(pr(t,.5,1.))*(1-z));return life2(o,T,'SV',J['S'][0]-90),J
+        t=T-34;p=io(pr(t,.2,1.25));p=p*p*(2-p);z=io(pr(t,3.1,.9));up=np.array(UP,float);bad=np.array([548.,604.]);ok=np.array([540.,527.]);B=mix(mix(up,bad,p),ok,z);o,J=Q('S')(12.,B,roll=io(pr(t,.5,1.))*(1-z));return life2(o,T,'SV',J['tail'][0]),J
     if T<43.5:
         k=rep2(T-40+.05,1.72);return fr(T,0,lift=mix(26,-4,k),straight=True)
     if T<47:return fr(T,rep2(T-43.5+.05,3.45))

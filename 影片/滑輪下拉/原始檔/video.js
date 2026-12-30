@@ -26,7 +26,7 @@ function T(s,x,y,sz,o={}){ctx.save();ctx.globalAlpha*=o.a??1;ctx.font=`${o.st||'
 function rise(p,fn,d=36){if(p<=0)return;ctx.save();ctx.globalAlpha*=eo(p);ctx.translate(0,(1-eo(p))*d);fn();ctx.restore()}
 function pill(x,y,w,h,col,stroke){ctx.fillStyle=col;ctx.fill(rr(x,y,w,h,h/2));if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2.5;ctx.stroke(rr(x,y,w,h,h/2))}}
 function mark(x,y,r,ok,p){if(p<=0)return;ctx.save();ctx.translate(x,y);const s=back(p);ctx.scale(s,s);ctx.fillStyle=ok?C.ok:C.bad;ctx.fill(ell(0,0,r,r));const q=pr(p,.35,.65);ctx.strokeStyle='#fff';ctx.lineWidth=r*.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([r*2,r*4]);ctx.lineDashOffset=r*2*(1-q);ctx.beginPath();if(ok){ctx.moveTo(-r*.42,0);ctx.lineTo(-r*.1,r*.34);ctx.lineTo(r*.45,-r*.32)}else{ctx.moveTo(-r*.34,-r*.34);ctx.lineTo(r*.34,r*.34);ctx.moveTo(r*.34,-r*.34);ctx.lineTo(-r*.34,r*.34)}ctx.stroke();ctx.restore()}
-function arrow(pts,col,w,p){if(p<=0)return;const n=pts.length-1,m=Math.max(1,Math.round(n*p)),q=pts.slice(0,m+1);ln(q,col,w);const a=q[m],b=q[Math.max(0,m-2)],an=Math.atan2(a[1]-b[1],a[0]-b[0]),h=w*3;ln([[a[0]-Math.cos(an-.6)*h,a[1]-Math.sin(an-.6)*h],a,[a[0]-Math.cos(an+.6)*h,a[1]-Math.sin(an+.6)*h]],col,w)}
+function arrow(pts,col,w,p){if(p<=0)return;const n=pts.length-1,f=Math.min(1,p)*n,m=Math.min(n-1,Math.floor(f)),a=mp(pts[m],pts[m+1],f-m),q=pts.slice(0,m+1).concat([a]),b=pts[Math.max(0,m-2)],an=Math.atan2(pts[m+1][1]-b[1],pts[m+1][0]-b[0]),L=Math.hypot(a[0]-pts[0][0],a[1]-pts[0][1]),h=w*3*Math.min(1,L/(w*4));ln(q,col,w);ln([[a[0]-Math.cos(an-.6)*h,a[1]-Math.sin(an-.6)*h],a,[a[0]-Math.cos(an+.6)*h,a[1]-Math.sin(an+.6)*h]],col,w)}
 const seg=(a,b,n=20)=>Array.from({length:n+1},(_,i)=>mp(a,b,i/n));
 const arcp=(x,y,r,a,b,n=24)=>Array.from({length:n+1},(_,i)=>{const t=mix(a,b,i/n);return[x+Math.cos(t)*r,y+Math.sin(t)*r]});
 // ---------- common chrome
@@ -48,17 +48,20 @@ function s1(t){stage();stepHead('1','坐穩、抓握把',t);const U=.6,X=W/2-FX*
 {const q=P('WL');tag('掌心朝前',q[0]-4,q[1]-14,270,800,pr(t,2.2,.5),'l')}
  two('器材：滑輪下拉機，先調好大腿墊','手肘彎 90 度舉起，再往上伸直握住',t,.6,2)}
 function s2(t){stage();stepHead('2','身體微微後傾',t);const U=.61,X=W/2-SX*U,Y=545;put(X,Y,U,GS);
- const h=P('hip'),s=P('S'),L=222,p=pr(t,.7,.4),a=Math.atan2(s[1]-h[1],s[0]-h[0]);dash(h,[h[0],h[1]-L],C.mut,4,p);
- const e=[h[0]+Math.cos(a)*L,h[1]+Math.sin(a)*L];ctx.save();ctx.globalAlpha*=p;ln([h,e],C.ok,6);ctx.fillStyle=C.ok;ctx.fill(ell(h[0],h[1],9,9));ctx.fill(ell(s[0],s[1],9,9));
- const w=new Path2D();w.moveTo(h[0],h[1]);w.arc(h[0],h[1],L*.8,-Math.PI/2,a,true);w.closePath();ctx.fillStyle='rgba(47,111,94,.22)';ctx.fill(w);ctx.restore();
- rise(pr(t,1.9,.4),()=>{pill(150,905,206,64,'#FFFDF9',C.ok);T('10–15 度',253,938,38,{c:C.ok})},14);
- two('往後傾約 10–15 度，核心收緊','胸口打開，肩膀不往前捲',t,.5,2)}
+ const h=P('hip'),s=P('S'),L=222,p=pr(t,.6,.4),a=Math.atan2(s[1]-h[1],s[0]-h[0]);
+ // 肋骨和骨盆：兩個框跟著身體整塊動，上下疊在同一條線上
+ const box=(k,w,hh,lab,pp)=>{if(pp<=0)return;const c=P(k);ctx.save();ctx.globalAlpha*=eo(pp);ctx.translate(...c);ctx.rotate(a+Math.PI/2);ctx.fillStyle='rgba(47,111,94,.20)';ctx.fill(rr(-w/2,-hh/2,w,hh,20));ctx.strokeStyle=C.ok;ctx.lineWidth=4;ctx.stroke(rr(-w/2,-hh/2,w,hh,20));ctx.restore()};
+ box('rib',88,74,'',pr(t,.5,.4));box('pel',88,60,'',pr(t,.7,.4));
+ dash(h,[h[0],h[1]-L],C.mut,4,p);const e=[h[0]+Math.cos(a)*L,h[1]+Math.sin(a)*L];ctx.save();ctx.globalAlpha*=p;ln([h,e],C.ok,6);ctx.fillStyle=C.ok;ctx.fill(ell(h[0],h[1],9,9));ctx.fill(ell(s[0],s[1],9,9));ctx.restore();
+ {const b=P('rib'),q=P('pel');tag('肋骨',b[0]+34,b[1],760,b[1]-20,pr(t,.7,.4),'r');tag('骨盆',q[0]-34,q[1],300,q[1]+40,pr(t,.9,.4),'l')}
+ rise(pr(t,2,.4),()=>{pill(112,820,206,64,'#FFFDF9',C.ok);T('10–15 度',215,853,38,{c:C.ok})},14);
+ two('從髖部往後傾約 10–15 度','肋骨對齊骨盆、不拱腰，核心收緊',t,.5,1.6)}
 function breath(t,out,p){ctx.save();for(let i=0;i<3;i++){const u=(t*.55+i/3)%1,r=out?mix(60,170,u):mix(170,60,u);ctx.globalAlpha=.55*Math.sin(u*Math.PI)*p;ctx.strokeStyle=out?C.acc:C.leg;ctx.lineWidth=5;ctx.stroke(ell(150,590,r*.6,r*.6))}ctx.globalAlpha=eo(p);ctx.fillStyle=out?C.acc:C.leg;ctx.fill(ell(150,590,58,58));T(out?'吐氣':'吸氣',150,592,38,{c:'#fff'});ctx.restore()}
 function s3(t){stage();stepHead('3','吐氣，往下拉',t);const U=.6,X=W/2-FX*U,Y=545;const p=pr(t,.5,.5),cy=Y+525*U;dash([215,cy],[865,cy],C.ok,4,p);put(X,Y,U,GF);ctx.save();ctx.globalAlpha*=p;T('鎖骨高度',905,cy+38,36,{c:C.ok});ctx.restore();
- breath(t,1,pr(t,.4,.4));for(const x of[150,930])arrow(seg([x,935],[x,1135]),C.acc,8,pr(t,.8,1.6)*(t>.8));
+ breath(t,1,pr(t,.4,.4));for(const x of[150,930])arrow(seg([x,935],[x,1135]),C.acc,8,io(pr(t,.8,1.8)));
  two('握把往鎖骨靠近','手肘朝下，上臂靠近身體',t,.6,2)}
 function s4(t){stage('#E9EDF1');stepHead('4','吸氣，慢慢回',t);put(W/2-FX*.6,545,.6,GF);breath(t,0,pr(t,.4,.4));
- for(const x of[150,930])arrow(seg([x,1120],[x,920]),C.leg,8,pr(t,.7,2.4)*(t>.7));
+ for(const x of[150,930])arrow(seg([x,1120],[x,920]),C.leg,8,io(pr(t,.7,2.7)));
  two('慢慢回到手臂伸直','肩胛骨自然跟著往上',t,.6,1.7)}
 function rows(t,a){const y0=1318,L=['怎麼看','為什麼','怎麼改'],tt=[.5,1.5,3.1];a.forEach((s,i)=>rise(pr(t,tt[i],.45),()=>{const y=y0+i*92,ok=i==2;ctx.fillStyle=ok?C.okbg:'#FFFDF9';ctx.globalAlpha*=.96;ctx.fill(rr(100,y,880,80,24));if(ok){ctx.strokeStyle=C.ok;ctx.lineWidth=2.5;ctx.stroke(rr(100,y,880,80,24))}pill(118,y+13,136,54,ok?C.ok:i?C.mut:C.bad);T(L[i],186,y+42,33,{c:'#fff'});T(s,276,y+42,38,{al:'left'})}))}
 function mHead(n,title,t){rise(pr(t,.1,.45),()=>{T('錯誤 '+n,W/2,345,36,{c:C.bad,ls:4});T(title,W/2,418,70,{f:SERIF,w:600})})}
@@ -92,7 +95,7 @@ function p4(t){stP('#F2D9DC');pHead(3,t);put(W/2-538.5*.48,498,.48,GH);two('和�
 function sEnd(t){ctx.save();ctx.globalAlpha*=.8;stage('#F6DFE0');ctx.restore();rise(pr(t,.05,.5),()=>{T('動作做穩了',W/2,285,84,{f:SERIF,w:600,ls:4});T('再加重量',W/2,400,84,{f:SERIF,w:600,ls:4,c:C.acc})});
  put(W/2-FX*.53,548,.53,GF);
  rise(pr(t,.8,.5),()=>{ctx.fillStyle='#FFFDF9';ctx.fill(rr(110,1305,860,138,30));ctx.strokeStyle=C.rose;ctx.lineWidth=2.5;ctx.stroke(rr(110,1305,860,138,30));T('練習時如果疼痛、手麻或無力，先停下來',W/2,1348,38);T('找醫師或物理治療師評估',W/2,1402,38,{c:C.acc})});
- rise(pr(t,1.4,.5),()=>{T('Rou Wellness',W/2,1502,62,{f:SCRIPT,st:'italic',c:C.acc});T('柔柔老師　@rou_wellness',W/2,1562,34,{c:C.mut})});
+ rise(pr(t,1.4,.5),()=>{T('Rou Wellness',W/2,1502,62,{f:SCRIPT,st:'italic',c:C.acc});T('柔柔老師',W/2,1562,34,{c:C.mut})});
  rise(pr(t,1.7,.5),()=>T('一般運動資訊，不能取代醫療診斷或治療',W/2,1622,28,{c:C.mut,w:400}))}
 const SC=[[0,4,sTitle],[4,8.5,s1],[8.5,13,s2],[13,17.5,s3],[17.5,22,s4],[22,28,m1],[28,34,m2],[34,40,m3],[40,43.5,p1],[43.5,47,p2],[47,50.5,p3],[50.5,54,p4],[54,60,sEnd]];
 const big=[4,22,40,54];
@@ -110,4 +113,4 @@ function frame(t){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(
 const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
 function grp(fn,a){const keep=document.createElement('canvas');keep.width=W;keep.height=H;const kc=keep.getContext('2d');kc.drawImage(cv,0,0);fn();ctx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,W,H);octx.drawImage(cv,0,0);ctx.globalAlpha=1;ctx.drawImage(keep,0,0);ctx.globalAlpha=a;ctx.drawImage(off,0,0);ctx.globalAlpha=1}
 window.draw=async(i,src,j)=>{J=j;const im=new Image();im.src=src;await im.decode();FIG=im;frame(i/30)};
-window.ready=(async()=>{const tx=frame.toString()+[sTitle,s1,s2,s3,s4,m1,m2,m3,p1,p2,p3,p4,sEnd,rows,mHead,ladder,breath].map(String).join('')+JSON.stringify(PL)+JSON.stringify(CH)+T.toString()+'坐穩抓握把滑輪下拉最後記住60秒看懂錯誤1234';for(const f of[`400 40px ${SANS}`,`500 40px ${SANS}`,`600 40px ${SERIF}`,`italic 500 40px ${SCRIPT}`])await document.fonts.load(f,tx);await document.fonts.ready})();
+window.ready=(async()=>{const tx=frame.toString()+[sTitle,s1,s2,s3,s4,m1,m2,m3,p1,p2,p3,p4,sEnd,rows,mHead,ladder,breath].map(String).join('')+JSON.stringify(PL)+JSON.stringify(CH)+T.toString()+s2.toString()+'坐穩抓握把滑輪下拉最後記住60秒看懂錯誤1234';for(const f of[`400 40px ${SANS}`,`500 40px ${SANS}`,`600 40px ${SERIF}`,`italic 500 40px ${SCRIPT}`])await document.fonts.load(f,tx);await document.fonts.ready})();
