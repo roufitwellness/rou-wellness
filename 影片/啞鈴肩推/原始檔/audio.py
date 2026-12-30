@@ -27,11 +27,11 @@ for b in range(15):
         for j in range(4):add(kick(),b*4+j,.20 if j%2==0 else .12,.05)
         for j in range(8):
             x=noise(.07,5000,11000);add(x*np.exp(-np.arange(len(x))/sr*60),b*4+j*.5+.25,.022,.2)
-for at in(4,22,40,54):
+for at in(4,22,42,56):
     x=noise(1.2,300,3000);u=np.linspace(0,1,len(x));add(x*np.sin(np.pi*u)**3,at-.6,.10,.5)
-for at in(4.15,8.65,13.15,17.65,22.3,28.1,34.1,40.3,43.55,47.05,50.55):add(pluck(84,.6),at,.09,.6)
-for at in(22.5,28.5,34.5,9.3):add(pluck(50,.4),at,.13,.2);add(pluck(51,.4),at+.09,.10,.2)
-for at in(25.7,31.7,37.7,10.8):add(pluck(79),at,.12,.6);add(pluck(84),at+.11,.12,.6)
+for at in(4.15,8.65,13.15,17.65,22.3,27.1,32.1,37.1,42.3,45.55,49.05,52.55):add(pluck(84,.6),at,.09,.6)
+for at in(22.42,27.42,32.42,37.42,9.3):add(pluck(50,.4),at,.13,.2);add(pluck(51,.4),at+.09,.10,.2)
+for at in(25.08,30.08,35.08,40.08,10.8):add(pluck(79),at,.12,.6);add(pluck(84),at+.11,.12,.6)
 n=int(1.8*sr);u=np.arange(n)/sr;ir=rng.standard_normal(n)*np.exp(-u*3.6);ir/=np.sqrt((ir**2).sum())
 L=2**22;W=np.fft.rfft(wet,L);R=[]
 for s in(1,2):

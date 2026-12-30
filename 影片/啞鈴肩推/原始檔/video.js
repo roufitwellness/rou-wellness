@@ -30,8 +30,8 @@ function arrow(pts,col,w,p){if(p<=0)return;const n=pts.length-1,m=Math.max(1,Mat
 const seg=(a,b,n=20)=>Array.from({length:n+1},(_,i)=>mp(a,b,i/n));
 const arcp=(x,y,r,a,b,n=24)=>Array.from({length:n+1},(_,i)=>{const t=mix(a,b,i/n);return[x+Math.cos(t)*r,y+Math.sin(t)*r]});
 // ---------- common chrome
-const CH=[['正確動作',4,22],['常見錯誤',22,40],['退階・進階',40,54]];
-function chips(t){const a=pr(t,3.9,.5)*(1-pr(t,53.7,.4));if(a<=0)return;ctx.save();ctx.globalAlpha=a;const w=270,g=18,x0=(W-3*w-2*g)/2;CH.forEach((c,i)=>{const on=t>=c[1]&&t<c[2],x=x0+i*(w+g);pill(x,200,w,66,on?C.acc:'#FFFDF9',on?C.acc:C.line);T(c[0],x+w/2,234,32,{c:on?'#fff':C.mut,w:500});const p=cl((t-c[1])/(c[2]-c[1]));ctx.fillStyle=C.line;ctx.fill(rr(x+20,282,w-40,6,3));if(p>0){ctx.fillStyle=C.acc;ctx.fill(rr(x+20,282,Math.max(6,(w-40)*p),6,3))}});ctx.restore()}
+const CH=[['正確動作',4,22],['常見錯誤',22,42],['退階・進階',42,56]];
+function chips(t){const a=pr(t,3.9,.5)*(1-pr(t,55.7,.4));if(a<=0)return;ctx.save();ctx.globalAlpha=a;const w=270,g=18,x0=(W-3*w-2*g)/2;CH.forEach((c,i)=>{const on=t>=c[1]&&t<c[2],x=x0+i*(w+g);pill(x,200,w,66,on?C.acc:'#FFFDF9',on?C.acc:C.line);T(c[0],x+w/2,234,32,{c:on?'#fff':C.mut,w:500});const p=cl((t-c[1])/(c[2]-c[1]));ctx.fillStyle=C.line;ctx.fill(rr(x+20,282,w-40,6,3));if(p>0){ctx.fillStyle=C.acc;ctx.fill(rr(x+20,282,Math.max(6,(w-40)*p),6,3))}});ctx.restore()}
 function stage(col='#F3E3DC'){ctx.save();ctx.filter='blur(2px)';ctx.globalAlpha*=.75;ctx.fillStyle=col;ctx.fill(ell(W/2,930,430,430));ctx.restore();ctx.save();ctx.globalAlpha*=.6;ctx.strokeStyle=C.rose;ctx.lineWidth=3;ctx.setLineDash([4,14]);ctx.lineCap='round';ctx.stroke(ell(W/2,930,462,462));ctx.restore()}
 function stepHead(n,title,t){rise(pr(t,.15,.5),()=>{ctx.font=`600 72px ${SERIF}`;const w=ctx.measureText(title).width,x=(W-w-100)/2;ctx.fillStyle=C.acc;ctx.fill(ell(x+38,390,40,40));T(n,x+38,392,46,{c:'#fff',f:SERIF,w:600});T(title,x+100,392,72,{f:SERIF,w:600,al:'left'})})}
 function two(a,b,t,t1=.6,t2=1.4){rise(pr(t,t1,.5),()=>T(a,W/2,1455,46,{w:500}));rise(pr(t,t2,.5),()=>T(b,W/2,1532,46,{w:500,c:C.acc}))}
@@ -73,7 +73,14 @@ function m2(t){const w0=1-io(pr(t,3.1,.8));stageM(w0);mHead('2','還沒推就先
  ctx.save();ctx.globalAlpha*=w*(.65+.35*Math.sin(t*7));for(const x of[407,668])arrow(seg([X+x*U,Y+462*U],[X+x*U,Y+375*U]),C.bad,9,1);ctx.restore();
  ctx.save();ctx.globalAlpha*=pr(t,3.7,.3)*(1-pr(t,4.3,.3));for(const x of[407,668])arrow(seg([X+x*U,Y+390*U],[X+x*U,Y+485*U]),C.ok,8,pr(t,3.7,.4));ctx.restore();
  rows(t,['啞鈴還沒動，肩膀就靠近耳朵','脖子和肩膀上緣容易搶著出力','先把脖子拉長、肩膀放鬆再推'])}
-function m3(t){const w0=1-io(pr(t,3.1,.8));stageM(w0);mHead('3','手腕往後折',t);const w=io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))),U=.62,X=170,Y=490,jx=X+612*U,jy=Y+560*U,b=.91*w;
+function m3(t){const w0=1-io(pr(t,3.1,.8));stageM(w0);mHead('3','前臂沒有垂直地面',t);const w=io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))),U=.72,X=W/2-534*U,Y=487,b=.46*w;
+ ctx.save();ctx.beginPath();ctx.rect(0,470,W,420);ctx.arc(W/2,890,390,0,Math.PI);ctx.clip();fig(X,Y,U,GF);ctx.restore();
+ for(const[ex,d]of[[274.5,-1],[788.5,1]]){const x=X+ex*U,y=Y+564*U,p=pr(t,.3,.5);ctx.save();ctx.setLineDash([12,13]);ln([[x,y],[x,y-260*eo(p)]],w>.4?C.mut:C.ok,5,.85*(p>0));ctx.restore();
+  if(w>.05){ln([[x,y],[x+d*Math.sin(b)*235,y-Math.cos(b)*235]],C.bad,6,w);ctx.save();ctx.globalAlpha*=w;arrow(arcp(x,y,215,-Math.PI/2,-Math.PI/2+d*.36),C.bad,7,pr(t,.8,.6));ctx.restore()}
+  ctx.fillStyle=w>.4?C.bad:C.ok;ctx.globalAlpha*=1;if(p>0)ctx.fill(ell(x,y,9,9))}
+ mState(t);ctx.save();ctx.globalAlpha*=pr(t,3.8,.4);T('垂直',X+788.5*U+88,Y+490*U,40,{c:C.ok});ctx.restore();
+ rows(t,['從正面看，手腕不在手肘正上方','前臂歪了，手肘和肩膀要多出力穩住','手腕疊在手肘上方，前臂垂直地面'])}
+function m4(t){const w0=1-io(pr(t,3.1,.8));stageM(w0);mHead('4','手腕往後折',t);const w=io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))),U=.62,X=170,Y=490,jx=X+612*U,jy=Y+560*U,b=.91*w;
  ctx.save();ctx.beginPath();ctx.rect(0,470,W,420);ctx.arc(W/2,890,390,0,Math.PI);ctx.clip();fig(X,Y,U);
  ctx.save();ctx.setLineDash([13,13]);ln([[jx,1270],[jx,510]],w>.5?C.mut:C.ok,5,.8);ctx.restore();ctx.restore();
  if(w>.05)ln([[jx,jy],[jx-Math.sin(b)*330,jy-Math.cos(b)*330]],C.bad,7,w);mState(t);
@@ -91,23 +98,23 @@ function p3(t){stP('#F6DFE0');pHead(2,t);fig(W/2-534*.54,505,.54,GT);two('少了
 function p4(t){stP('#F2D9DC');pHead(3,t);fig(W/2-534*.54,505,.54,GT);two('一次一手，身體不歪向一邊','兩邊次數一樣，左右都練到',t,.4,1.1)}
 function sEnd(t){ctx.save();ctx.globalAlpha*=.8;stage('#F6DFE0');ctx.restore();rise(pr(t,.05,.5),()=>{T('動作做穩了',W/2,285,84,{f:SERIF,w:600,ls:4});T('再加重量',W/2,400,84,{f:SERIF,w:600,ls:4,c:C.acc})});
  fig(W/2-534*.53,558,.53,GF);
- rise(pr(t,.8,.5),()=>{ctx.fillStyle='#FFFDF9';ctx.fill(rr(110,1305,860,138,30));ctx.strokeStyle=C.rose;ctx.lineWidth=2.5;ctx.stroke(rr(110,1305,860,138,30));T('練習時如果疼痛、手麻或無力，先停下來',W/2,1348,38);T('找醫師或物理治療師評估',W/2,1402,38,{c:C.acc})});
- rise(pr(t,1.4,.5),()=>{T('Rou Wellness',W/2,1502,62,{f:SCRIPT,st:'italic',c:C.acc});T('柔柔老師　@rou_wellness',W/2,1562,34,{c:C.mut})});
- rise(pr(t,1.7,.5),()=>T('一般運動資訊，不能取代醫療診斷或治療',W/2,1622,28,{c:C.mut,w:400}))}
-const SC=[[0,4,sTitle],[4,8.5,s1],[8.5,13,s2],[13,17.5,s3],[17.5,22,s4],[22,28,m1],[28,34,m2],[34,40,m3],[40,43.5,p1],[43.5,47,p2],[47,50.5,p3],[50.5,54,p4],[54,60,sEnd]];
-const big=[4,22,40,54];
+ rise(pr(t,.4,.4),()=>{ctx.fillStyle='#FFFDF9';ctx.fill(rr(110,1305,860,138,30));ctx.strokeStyle=C.rose;ctx.lineWidth=2.5;ctx.stroke(rr(110,1305,860,138,30));T('練習時如果疼痛、手麻或無力，先停下來',W/2,1348,38);T('找醫師或治療師評估',W/2,1402,38,{c:C.acc})});
+ rise(pr(t,.7,.4),()=>{T('Rou Wellness',W/2,1502,62,{f:SCRIPT,st:'italic',c:C.acc});T('柔柔老師',W/2,1562,34,{c:C.mut})});
+ rise(pr(t,.9,.4),()=>T('一般運動資訊，不能取代醫療診斷或治療',W/2,1622,28,{c:C.mut,w:400}))}
+const SC=[[0,4,sTitle],[4,8.5,s1],[8.5,13,s2],[13,17.5,s3],[17.5,22,s4],[22,27,t=>m1(t*1.2)],[27,32,t=>m2(t*1.2)],[32,37,t=>m3(t*1.2)],[37,42,t=>m4(t*1.2)],[42,45.5,p1],[45.5,49,p2],[49,52.5,p3],[52.5,56,p4],[56,60,sEnd]];
+const big=[4,22,42,56];
 function frame(t){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.drawImage(paper,0,0);
  blob(140+40*Math.sin(t*.25),330+30*Math.cos(t*.2),420,'#F3D3D6',.42);blob(960+40*Math.cos(t*.22),1560+40*Math.sin(t*.18),480,'#F0DFC8',.6);blob(80+30*Math.cos(t*.2),1750,380,'#D9E2EA',.5);
  const i=SC.findIndex(s=>t<s[1]),s=SC[i<0?SC.length-1:i];
  const inn=s[0]==0?1:io((t-s[0])/.28),out=s[1]==60?1:io((s[1]-t)/.2);ctx.save();ctx.globalAlpha=Math.min(inn,out);
  // group alpha via offscreen
  const main=ctx.globalAlpha;ctx.globalAlpha=1;if(main<1)grp(()=>s[2](t-s[0]),main);else s[2](t-s[0]);ctx.restore();
- if(t>=40&&t<54){ctx.save();ctx.globalAlpha=Math.min(1,pr(t,40.1,.3),pr(54-t,0,.2));ladder(t-40);ctx.restore()}
+ if(t>=42&&t<56){ctx.save();ctx.globalAlpha=Math.min(1,pr(t,42.1,.3),pr(56-t,0,.2));ladder(t-42);ctx.restore()}
  chips(t);
  for(const b of big){const u=(t-b+.6)/1.2;if(u>0&&u<1){const v=2*u-1,x=1750*Math.sign(v)*Math.pow(Math.abs(v),2.4);ctx.save();for(const[c,o,a]of[[C.tint,-190,1],[C.rose,0,1]]){ctx.fillStyle=c;const p=new Path2D(),l=x+o-150,r=x+o+1080+150;p.moveTo(l+70,-10);p.bezierCurveTo(l-60,500,l+150,1200,l,1930);p.lineTo(r,1930);p.bezierCurveTo(r+130,1300,r-90,600,r+60,-10);p.closePath();ctx.fill(p)}
-   const lab={4:'正確動作',22:'常見錯誤',40:'退階・進階',54:'最後記住'}[b];if(lab)T(lab,x+W/2,930,110,{f:SERIF,w:600,c:C.acc,ls:8});ctx.restore()}}
+   const lab={4:'正確動作',22:'常見錯誤',42:'退階・進階',56:'最後記住'}[b];if(lab)T(lab,x+W/2,930,110,{f:SERIF,w:600,c:C.acc,ls:8});ctx.restore()}}
 }
 const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
 function grp(fn,a){const keep=document.createElement('canvas');keep.width=W;keep.height=H;const kc=keep.getContext('2d');kc.drawImage(cv,0,0);fn();ctx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,W,H);octx.drawImage(cv,0,0);ctx.globalAlpha=1;ctx.drawImage(keep,0,0);ctx.globalAlpha=a;ctx.drawImage(off,0,0);ctx.globalAlpha=1}
 window.draw=async(i,src)=>{const im=new Image();im.src=src;await im.decode();FIG=im;frame(i/30)};
-window.ready=(async()=>{const tx=frame.toString()+[sTitle,s1,s2,s3,s4,m1,m2,m3,p1,p2,p3,p4,sEnd,rows,mHead,ladder,breath].map(String).join('')+JSON.stringify(PL)+JSON.stringify(CH)+'最後記住60秒看懂錯誤1234';for(const f of[`400 40px ${SANS}`,`500 40px ${SANS}`,`600 40px ${SERIF}`,`italic 500 40px ${SCRIPT}`])await document.fonts.load(f,tx);await document.fonts.ready;frame(0)})();
+window.ready=(async()=>{const tx=frame.toString()+[sTitle,s1,s2,s3,s4,m1,m2,m3,m4,p1,p2,p3,p4,sEnd,rows,mHead,ladder,breath].map(String).join('')+JSON.stringify(PL)+JSON.stringify(CH)+'最後記住60秒看懂錯誤1234';for(const f of[`400 40px ${SANS}`,`500 40px ${SANS}`,`600 40px ${SERIF}`,`italic 500 40px ${SCRIPT}`])await document.fonts.load(f,tx);await document.fonts.ready;frame(0)})();

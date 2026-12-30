@@ -246,11 +246,11 @@ class Pair:
         im=load(img);h=load(hands[0]);s.sh=im.shape;c=im
         for e in edges:c=cut(c,e)
         s.b=premul(c);s.H=[hand(h,p,y[1]) for p,y in zip(hands[1],wr)];s.wr=wr;s.S=[np.array(q,float)-[0,3] for q in S];s.P=poses;s.pit=pit;s.sc=sc;s.one=one
-    def __call__(s,k,g=0,up=0,plate=None):
+    def __call__(s,k,g=0,up=0,plate=None,lean=0):
         o=np.zeros(s.sh,f32);c=[]
         for i in((1,) if s.one else(0,1)):
             S=np.array(s.S[i],float);p,q=s.P[i];D=sk_mix(Sk(S,*p),Sk(S,*q),k,1 if i==0 else -1);v=np.array([0,-up]);W=D.W+v*.72;S=S+v+[0,-5*k]
-            E=D.E+v*.85+[0,-5*k];o=over(o,arm(s.sh,S,E,W,-1 if i==0 else 1,s.sc,np.array(s.pit[i])+v*.8,1,g));c.append(shift(s.H[i],*(W-s.wr[i])))
+            E=D.E+v*.85+[0,-5*k];th=lean*(-1 if i==0 else 1);cs,sn=np.cos(th),np.sin(th);r=W-E;W=E+[cs*r[0]-sn*r[1],sn*r[0]+cs*r[1]] if th else W;o=over(o,arm(s.sh,S,E,W,-1 if i==0 else 1,s.sc,np.array(s.pit[i])+v*.8,1,g));w0=s.wr[i];c.append(cv2.warpAffine(s.H[i],np.array([[cs,-sn,W[0]-cs*w0[0]+sn*w0[1]],[sn,cs,W[1]-sn*w0[0]-cs*w0[1]]],f32),(s.sh[1],s.sh[0]),flags=cv2.INTER_CUBIC))
         o=over(o,s.b if plate is None else plate)
         for q in c:o=over(o,q)
         return o
@@ -330,12 +330,12 @@ def figure(T):
     if T<13:t=T-8.5;return M('top')(io(pr(t,1.7,.9)))
     if T<17.5:t=T-13;k=io(pr(t,.7,1.7));return life(M('front')(k,.15+.4*k),T,'A',0 if .5<t<2.6 else .6)
     if T<22:t=T-17.5;k=1-io(pr(t,.6,2.7));return life(M('front')(k,.15+.3*k),T,'A',.5)
-    if T<28:
-        t=T-22;k=io(pr(t,.2,1.1));a=io(pr(t,1.2,.9))*(1-io(pr(t,3.1,.8)))
+    if T<27:
+        t=(T-22)*1.2;k=io(pr(t,.2,1.1));a=io(pr(t,1.2,.9))*(1-io(pr(t,3.1,.8)))
         if t>4.2:k=1-io(pr(t,4.2,1.4))
         return life(M('side')(k,a),T,'side')
-    if T<34:
-        t=T-28;w=io(pr(t,.4,.7))*(1-io(pr(t,3.1,.8)));k=io(pr(t,4.2,1.4))
+    if T<32:
+        t=(T-27)*1.2;w=io(pr(t,.4,.7))*(1-io(pr(t,3.1,.8)));k=io(pr(t,4.2,1.4))
         p=M('front')
         if w>0:
             sh=p.sh;X,Y=grid(*sh[:2]);f=(1-ss(.8,1.05,np.hypot((X-530)/62,(Y-402)/60)))*ss(.2,.8,w);q=p.b*(1-f[...,None])+premul(load('shrug'))*f[...,None]
@@ -343,12 +343,13 @@ def figure(T):
             q=over(q,q0*hd[...,None])
             return life(p(0,0,42*w,q),T,'A',0)
         return life(p(k),T,'A',.5*io(pr(t,3.9,.8)))
-    if T<40:t=T-34;return M('wrist')(io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))))
-    if T<43.5:return M('kneel')(rep(T-40,3.2))
-    if T<47:return life(M('front')(rep(T-43.5,3.1)),T,'A',.4)
-    if T<50.5:return life(M('stand')(rep(T-47,3.1)),T,'st',.4)
-    if T<54:return life(M('one')(rep(T-50.5,3.1)),T,'st',.4)
-    return life(M('front')(rep(T-54+.2,3)),T,'A',.4)
+    if T<37:t=(T-32)*1.2;return life(M('front')(0,.15,lean=.46*io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8)))),T,'A',.5)
+    if T<42:t=(T-37)*1.2;return M('wrist')(io(pr(t,.4,.8))*(1-io(pr(t,3.1,.8))))
+    if T<45.5:return M('kneel')(rep(T-42,3.2))
+    if T<49:return life(M('front')(rep(T-45.5,3.1)),T,'A',.4)
+    if T<52.5:return life(M('stand')(rep(T-49,3.1)),T,'st',.4)
+    if T<56:return life(M('one')(rep(T-52.5,3.1)),T,'st',.4)
+    return life(M('front')(rep(T-56+.2,3)),T,'A',.4)
 def out(T,fn,q=92):
     p=np.clip(figure(T),0,255);a=np.clip(p[...,3:],0,1);c=np.where(a>.004,p[...,:3]/np.maximum(a,.004),0);cv2.imwrite(fn,np.dstack([np.clip(c,0,255),a*255]).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,q])
 if __name__=='__main__':
